@@ -249,7 +249,7 @@ void DSKSave(void) { for (int i = 0;i < SAM_DRIVES;i++) _Save(i); }
 
 void DSKReset(void) {
     DSKSave();
-    for (int i = 0;i < SAM_DRIVES;i++) { sam.fdc[i].is1770 = true;FDCReset(&sam.fdc[i]); }
+    for (int i = 0;i < SAM_DRIVES;i++) { sam.fdc[i].is1770 = sam.fdc[i].is1772 = true;FDCReset(&sam.fdc[i]); }
 }
 
 static inline int64_t _Time(int64_t now) { return now / (SAM_CLOCK / 1000000); }

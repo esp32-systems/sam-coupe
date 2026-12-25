@@ -2,7 +2,7 @@
 // *******************************************************************************************
 //
 //      Name :      main.c
-//      Purpose :   CoCo and Dragon emulator
+//      Purpose :   SAM Coupe emulator
 //      Date :      25th December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 //

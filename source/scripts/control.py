@@ -454,6 +454,7 @@ def Main():
   disk [drive] [name | -]       what is in the drives (0 or 1), or change it. The controller is there
   joy <0 | 1> <moves>   ...  move a joystick : up down left right fire, one after another. Those
                                 joined with + go together (left+fire)
+  mouse <across> <down> [n]     move it (decimal) ; buttons are 1 left, 2 right, 4 middle
   pause / resume                stop and start it
   run <frames>                  run that many frames, then pause
   profile [core] [lines]        where the board's time goes, by function or line, over 2 seconds
@@ -564,6 +565,9 @@ def Run(link,words,args):
             time.sleep(0.15)
             link.Command("JOYSTICK",words[0],"0")
             time.sleep(0.03)
+    elif command == "mouse":
+        Need(words,2,3,"mouse <across> <down> [buttons]")
+        link.Command("MOUSE",*[ "{0:X}".format(int(w) & 0xFFFF) for w in words ])
     elif command == "sound":
         Need(words,0,0,"sound")
         data = bytes.fromhex(link.Command("SOUND"))

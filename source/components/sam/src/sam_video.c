@@ -173,7 +173,9 @@ static void KEEPINRAM(_Wake)(void) { if (GET(sleeping)) xTaskNotifyGive(task); }
 
 void KEEPINRAM(VIDLine)(const SAMLINE *l) {
     if (added - GET(taken) >= JOBS) { _Wake();while (added - GET(taken) >= JOBS) { } }
-    jobs[added % JOBS] = *l;
+    SAMLINE *to = &jobs[added % JOBS];                                              // Only what is used is copied.
+    memcpy(to,l,l->isPicture ? sizeof(SAMLINE) - sizeof(to->change) : offsetof(SAMLINE,data));
+    memcpy(to->change,l->change,l->changes * sizeof(SAMCHANGE));
     SET(added,added + 1);
     if (l->line == SAM_SHOWN - 1 || added - GET(taken) >= WAKE_AT) _Wake();
 }

@@ -31,6 +31,9 @@
 //      this address need Z80_M1) code is read through a pointer, which is much faster. Z80_IN, Z80_OUT,
 //      Z80_NEXTREG, Z80_M1 and what happens between calls may change the memory ; Z80_WRITE may not.
 //
+//      With both, code only waits if there are Z80_CODE_WAIT(pc), what is to be kept for its page, and
+//      Z80_CONTEND_CODE(time,kept).
+//
 //      During any of those z80.elapsed is the T-states run before this instruction.
 //
 //      Written from the Z80's documentation (Zilog's Z80 CPU User Manual, and "The
@@ -99,6 +102,9 @@ typedef struct {
     #ifdef Z80_CONTEND
     int held;                                                                       // Waited in this instruction
     int into;                                                                       // T-states into it, but for those
+    #ifdef Z80_CONTEND_CODE
+    uint32_t kept;                                                                  // Of the code's page
+    #endif
     #endif
 } Z80LOCAL;
 
@@ -116,6 +122,14 @@ typedef struct {
 #define BEGIN()         { }
 #define WAIT(a,t)       { }
 #define WAITPORT(p)     { }
+#endif
+
+#ifdef Z80_CONTEND_CODE
+#define WAITCODE(t)     { s->held += Z80_CONTEND_CODE(NOW + s->into,s->kept);s->into += (t); }
+#define KEEPWAIT(pc)    { s->kept = Z80_CODE_WAIT(pc); }
+#else
+#define WAITCODE(t)     { }
+#define KEEPWAIT(pc)    { }
 #endif
 
 #define cycles          (s->count)
@@ -234,9 +248,10 @@ static __attribute__((noinline)) void _Z80Careful(uint16_t pc) {
     c->p = c->base + pc + 1;
 }
 #define CAREFUL(pc,op)  { _Z80Careful(pc);s->p = z80Careful.p;s->base = z80Careful.base;s->start = z80Careful.start; \
-                                                                                s->end = NULL;op = z80Careful.opcode; }
+                                                                                s->end = NULL;op = z80Careful.opcode;KEEPWAIT(pc); }
 
 INLINE void Z_JUMP(Z80LOCAL *s,uint16_t pc) {
+    KEEPWAIT(pc);
     s->base = Z80_PAGES(pc >> Z80_PAGE_SHIFT);
     s->p = s->base + pc;s->start = s->p - (pc & (PAGE_SIZE - 1));
     s->end = __builtin_expect(pc < Z80_TRAPS,0) ? NULL : s->start + PAGE_SIZE - LONGEST + 1;
@@ -245,10 +260,11 @@ INLINE void Z_JUMPBY(Z80LOCAL *s,int d) {
     s->p += d;
     if (__builtin_expect((uintptr_t)(s->p - s->start) >= PAGE_SIZE,0)) Z_JUMP(s,PC);
 }
-INLINE uint8_t Z_IMM(Z80LOCAL *s) { return *s->p++; }
-INLINE uint16_t Z_IMM16(Z80LOCAL *s) { s->p += 2;return s->p[-2] | (s->p[-1] << 8); }
+INLINE uint8_t Z_IMM(Z80LOCAL *s) { WAITCODE(3);return *s->p++; }
+INLINE uint16_t Z_IMM16(Z80LOCAL *s) { WAITCODE(3);WAITCODE(3);s->p += 2;return s->p[-2] | (s->p[-1] << 8); }
 INLINE uint8_t Z_SECOND(Z80LOCAL *s) {                                              // After a prefix
     uint8_t opcode;
+    WAITCODE(4);
     if (__builtin_expect(s->end != NULL || PC >= Z80_TRAPS,1)) return *s->p++;
     CAREFUL(PC,opcode);
     return opcode;
@@ -573,7 +589,7 @@ INLINE int Z_OTDR(Z80LOCAL *s) { _OUTBlock(-1);REPEAT(B != 0); }
 //
 #define OP(n)   op_##n: case n:
 #ifdef Z80_PAGES
-#define NEXT    { if (cycles >= s->limit) goto stopped; s->r++;if (s->p >= s->end) goto careful; opcode = *s->p++;goto *where[opcode]; }
+#define NEXT    { BEGIN();if (cycles >= s->limit) goto stopped; s->r++;WAITCODE(4);if (s->p >= s->end) goto careful; opcode = *s->p++;goto *where[opcode]; }
 #else
 #define NEXT    { BEGIN();if (cycles >= s->limit) goto stopped; s->r++;opcode = OPCODE(PC++);goto *where[opcode]; }
 #endif
@@ -661,6 +677,7 @@ int Z80_NAME(int cyclesWanted) {
             s->r++;
             uint8_t opcode;
             #ifdef Z80_PAGES
+            WAITCODE(4);
             if (s->p < s->end) opcode = *s->p++;
             else { careful: CAREFUL(PC,opcode); }
             #else

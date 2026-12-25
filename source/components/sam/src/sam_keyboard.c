@@ -67,7 +67,7 @@ static uint8_t pads[2],held[2];
 #define KEY_FRAMES      (8)
 #define LINE_FRAMES     (20)                                                        // After RETURN, for BASIC to do it
 
-static char typing[512];
+static char typing[2048];
 static int typeAt = -1,typeFrame = 0;                                               // -1 : not typing
 
 void KEYType(const char *text) {
@@ -136,7 +136,7 @@ void KEYUpdate(void) {
     _Joysticks();
     static int quiet = 0;                                                           // It doesn't look while it uses a disk.
     quiet = DSKIsBusy() ? 0 : quiet + 1;
-    const int typed = (quiet < QUIET) ? -1 : _Typed();
+    const int typed = (quiet < QUIET && typeFrame == 0) ? -1 : _Typed();             // (Not in the middle of a key.)
     if (typed >= 0) { _Press(typed);isShift |= (typed & S) != 0;isSymbol |= (typed & Y) != 0; }
     if (isShift) _Press(K_SHIFT);
     if (isSymbol) _Press(K_SYMBOL);
@@ -155,7 +155,7 @@ void KEYSetMouse(bool isIn) { hasMouse = isIn; }
 bool KEYGetMouse(void) { return hasMouse; }
 
 /**
- * @brief      The next four bits : two of nothing, the buttons, then how far it has moved, up and then left.
+ * @brief      The next four bits : two of nothing, the buttons, then how far it has moved, up and then right.
  */
 static uint8_t _Mouse(int64_t now) {
     static uint8_t bits[9];
@@ -163,13 +163,14 @@ static uint8_t _Mouse(int64_t now) {
     static int64_t last = 0;
     static int32_t wasX = 0,wasY = 0;
     int32_t x,y,sx,sy,buttons = 0;
-    if (!hasMouse || !HIDGetMouseMovement(&x,&y)) return 0xFF;
+    if (!hasMouse) return 0xFF;                                                     // (It is there before it moves, as programs look first.)
+    HIDGetMouseMovement(&x,&y);
     if (now - last > MOUSE_FORGETS) at = 0;
     last = now;
     if (at < 2) { at++;return 0xFF; }
     if (at == 2) {
         HIDGetMouseStatus(&sx,&sy,&buttons);
-        const int dx = wasX - x,dy = wasY - y;
+        const int dx = x - wasX,dy = wasY - y;
         wasX = x;wasY = y;
         bits[2] = 0xFF ^ ((buttons & 1) | ((buttons & 4) >> 1) | ((buttons & 2) << 1)); // Left, middle, right
         for (int i = 0;i < 3;i++) { bits[3 + i] = 0xF0 | ((dy >> (8 - i * 4)) & 15);bits[6 + i] = 0xF0 | ((dx >> (8 - i * 4)) & 15); }

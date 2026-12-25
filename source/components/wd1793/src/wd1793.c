@@ -16,9 +16,9 @@
 //      stage of a command says when the next is. In a file, the $A1 and $C2 of a mark are ordinary bytes, so a mark is
 //      three $A1s and what comes after them.
 //
-//      The WD1770 has the same commands, but turns the motor on and off itself, and has that in its status. That it
-//      has got up to speed stays there after it stops (the Jasmin's ROM looks 2.4 seconds later). It has no
-//      ready input, and doesn't compare the side.
+//      The WD1770 has the same commands, but turns the motor on and off itself, and has that in its status. That it has got
+//      up to speed stays there after it stops (the Jasmin's ROM looks 2.4 seconds later). It has no ready input, and doesn't
+//      compare the side. The WD1772 is one that steps faster.
 //
 //      The WD2797 (the Dragon's) has an output for the side, which commands set instead of comparing it.
 //
@@ -152,11 +152,11 @@ static void _FindSector(FDC *f,int64_t now) {
 }
 
 static void _Begin(FDC *f,int64_t now) {
-    static const int rates[4] = { 6,12,20,30 };                                     // Milliseconds
+    static const int rates[2][4] = { { 6,12,20,30 },{ 6,12,2,3 } };                 // Milliseconds. The second is the 1772's.
     const int type = f->command >> 4;
     const FDCDISK *d = _Disk(f);
     if (type < 8) {
-        f->steps = 0;f->late = rates[f->command & 3] * MS;
+        f->steps = 0;f->late = rates[f->is1772][f->command & 3] * MS;
         if (type == 0) { f->track = 0xFF;f->data = 0; }                             // Restore : it steps until it is at track 0.
         if (type >= 4) f->direction = (type < 6) ? 1 : -1;
         _Wait(f,STEP,0,now);

@@ -34,9 +34,10 @@
 //      PEEK <address> <n>          OK <data> : up to 4096 bytes, as the Z80 sees them now
 //      POKE <address> <data>
 //      RESETKEY, BREAKKEY          Press RESET, or BREAK (its NMI)
-//      RESET [<model>]             OK <n> : turn it off and on, perhaps as another (sam_module.h's order)
+//      RESET [256|512]             OK <k> : turn it off and on, perhaps with that much memory
 //      TYPE <text>                 Type it
 //      JOYSTICK <n> <bits>         Hold a joystick, 0 or 1 : 1 left, 2 right, 4 up, 8 down, 10 button
+//      MOUSE <dx> <dy> [<buttons>] Move it, by 16 bits each : 1 left, 2 right, 4 middle
 //      DISK <drive> [<name>]       OK <name> : what is in a drive (0 or 1), or put one in, or - for none
 //      PAUSE, RESUME               Stop and start the SAM
 //      RUN <frames>                Run that many frames, then pause
@@ -349,6 +350,19 @@ static void _Network(void) {
     _Reply("OK");_AddText(" %X ",NETGetState());strcat(reply,NETGetAddress());
 }
 
+/**
+ * @brief      MOUSE dx dy buttons : as if it had moved. dx and dy are 16 bits, signed.
+ */
+static void _Mouse(void) {
+    uint32_t x = 0,y = 0,b = 0;
+    if (!_Number(1,&x) || !_Number(2,&y)) { _Error("arguments",0);return; }
+    _Number(3,&b);
+    uint8_t report[9] = { x,x >> 8,y,y >> 8,0,0,b & 1,(b >> 1) & 1,(b >> 2) & 1 };
+    USBREPORT r = { .type = 'M',.data = report,.length = sizeof(report) };
+    HIDProcessMouseReport(&r);
+    _Reply("OK");
+}
+
 static void _Joystick(void) {
     uint32_t n,bits;
     if (!_Number(1,&n) || !_Number(2,&bits) || n > 1 || bits > 0x1F) { _Error("arguments",0);return; }
@@ -503,6 +517,7 @@ static void _Execute(void) {
     else if (strcmp(word,"SOUND") == 0) _Sound();
     else if (strcmp(word,"TYPE") == 0) _Type();
     else if (strcmp(word,"JOYSTICK") == 0) _Joystick();
+    else if (strcmp(word,"MOUSE") == 0) _Mouse();
     else if (strcmp(word,"DISK") == 0) _Disk();
     else if (strcmp(word,"RESETKEY") == 0) { SAMPressReset();_Reply("OK"); }
     else if (strcmp(word,"BREAKKEY") == 0) { SAMPressBreak();_Reply("OK"); }

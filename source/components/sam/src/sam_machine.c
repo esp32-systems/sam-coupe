@@ -237,6 +237,8 @@ static void KEEPINRAM(_Out)(uint16_t port,uint8_t data) {
 #define Z80_PAGES(p)        (readPage[p] - (p) * SAM_PAGE)
 #define Z80_PAGE_SHIFT      (14)
 #define Z80_CONTEND(time,a) (waits[PAGE_OF(a)] & ~(base + (uint32_t)(time) + 1))    // To the next multiple of 8 (or 4), less 1
+#define Z80_CODE_WAIT(pc)   (waits[PAGE_OF(pc)])
+#define Z80_CONTEND_CODE(time,kept) ((kept) & ~(base + (uint32_t)(time) + 1))
 #define Z80_CONTEND_PORT(time,p) ((((p) & 0xF8) == 0xF8 && rate == 1) ? (6 - (base + (uint32_t)(time))) & 7 : 0)
 #include "z80_execute.h"
 

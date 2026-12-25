@@ -2,7 +2,7 @@
 // *******************************************************************************************
 //
 //      Name :      wd1793_module.h
-//      Purpose :   WD1793, or WD1770 : the disk controller, with four drives.
+//      Purpose :   WD1793, WD1770 or WD1772 : the disk controller, with four drives.
 //      Date :      25th December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 //
@@ -28,6 +28,7 @@ typedef struct {
     FDCDISK disk[FDC_DRIVES];
     bool isSingle;                                                                  // What the machine has asked for
     bool is1770;                                                                    // Set it before FDCReset(), which leaves it
+    bool is1772;                                                                    // As well as is1770 : its steps are 6, 12, 2 or 3ms
     bool is2797;                                                                    // The side is in the command. Set it as is1770
     int drive,side;                                                                 // Which is selected
     int head[FDC_DRIVES];                                                           // The track each is at

@@ -1,0 +1,45 @@
+# What was tried
+
+On the PC, 25th December 2026, unless it says otherwise. "The same" means that its picture was looked at beside MAME 0.289's after about the same time. Nobody has listened to it, and hardly anything was played for long.
+
+## The same as MAME
+
+| | |
+| --- | --- |
+| Games | Blokker, Boing!, Manic Miner, Prince of Persia, Triltex, Tetris, Defender, Sad Snail Collection, Mega #1, Mind Games II, Football League Manager, Domino Box, Curse of the Serpent's Eye, Sam Cards, Roboblob, Poker 18 (it stops with an error in both), Shanghai |
+| Demos | Craft, Lyra 3, Mega Demo 6, MNEMO Demo 1, Batz 'n Balls, Blitz 6, Ice Chicken, Edition Three, Lettis, Astroball, the 32-Colour Demo, Bunnik2k, Nightbreed Screens, Sam Coupe Demo Collection 1 |
+| Disks that don't start themselves, in either | SoulMagician, E-Demo, Entro, Infinity, Little Joke, Dino Sourcerer, Captain Comic, Flight of Fantasy |
+| Nothing on the screen, in either | Ore Warz II, B-DOS 1.7N |
+
+## The sound chip
+
+Seventeen sounds were played by a BASIC program, here and in MAME, and their spectra compared : tones, three octaves, all four kinds of noise, noise with a tone, and envelopes with and without one. The frequencies are the same, and each is as loud to within about a tenth, but for one envelope without a tone, which is a sixth louder here. MAME's is one channel, so left and right were only compared added together.
+
+## More, by eye
+
+Over a dozen more games, demos and magazines get to a title that looks right.
+
+| | |
+| --- | --- |
+| Colonel Monk's Music | It only shows the SAM's name, in MAME too |
+| Lemmings | It is an `.sdf` file, which can't be used |
+
+## By hand
+
+| | |
+| --- | --- |
+| BASIC | In all four modes, with 256K and 512K, and with ROMs 1.0, 2.1, 2.5, 3.0 and 3.1 |
+| Disks | `FORMAT`, `SAVE`, `DIR` and `LOAD` |
+| Keys | Letters, digits and nearly every sign |
+| The mouse | Triltex : moving it, and both buttons |
+| RESET and BREAK | Both |
+
+## On the board
+
+At full speed, 50 frames a second.
+
+| | Core 0 |
+| --- | --- |
+| BASIC | 30% |
+| Lyra 3, a busy demo | 36% |
+| Lyra 3 with turbo | 30MHz, 5 times as fast |
