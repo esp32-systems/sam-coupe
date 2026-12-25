@@ -1,0 +1,14 @@
+Options :
+  -load <file>     a disk from the PC (.dsk .mgt .sad), and start it
+  -1 -2 <path>     a disk on the storage, in drive 1 or 2
+  -rom <version>   3.0, 3.1, 2.5, 2.1 or 1.0
+  -memory <k>      256 or 512
+  -turbo           the Z80 as fast as it will go
+  -speed <n>       run at n times the speed, 1-16 ; 0 is flat out
+  -frames <n>      run for n frames, then close
+  -screenshot <f>  save the display (a PPM file) when it closes
+  -dump <f>        save the 512K of RAM when it closes
+  -samples <f>     save the sound : 16 bit samples, two channels, 48000Hz
+  -type <text>     type this once it is ready : \n is RETURN
+
+Print Screen is the menu, and Scroll Lock the debugger. Ctrl-Escape restarts it. Ctrl-F12 is turbo.

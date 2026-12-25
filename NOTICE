@@ -1,0 +1,17 @@
+CoCo and Dragon emulator
+Copyright (c) 2026 Paul Robson
+
+It is under the MIT License, which is in LICENSE. It has parts by others, under their own licences :
+
+    The HDMI bridge's driver (lt8912b), by Espressif Systems, Apache License 2.0 : the board only.
+
+    The font of the menu and debugger, from the Neo6502 firmware, MIT License.
+
+    usbkey.c, by Veselin Sladkov and Paul Robson : the board only.
+
+    SDL3, by Sam Lantinga and others, zlib License : the PC versions only, beside the program.
+
+    ESP-IDF (Apache License 2.0), TinyUSB (MIT License) and Espressif's audio codec driver (Apache
+    License 2.0) : the board only, and downloaded when it is built.
+
+The ROMs are not included, and are not free to copy. See roms.md.

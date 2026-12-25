@@ -1,0 +1,56 @@
+# *******************************************************************************************
+#
+#       Files that are made by building, or by tools, and are never committed.
+#
+# *******************************************************************************************
+
+#
+#       Build output : each application's build directory (board and runtime builds), and
+#       the top level build directory the runtime executables are copied to.
+#
+build/
+#
+#       PlatformIO and ESP-IDF : PlatformIO's working directory, the sdkconfig ESP-IDF
+#       writes from sdkconfig.defaults (sdkconfig.p4 in environment/board), and the
+#       component manager's downloads and lock file. sdkconfig.defaults is the source.
+#
+.pio/
+sdkconfig
+sdkconfig.*
+!sdkconfig.defaults
+dependencies.lock
+managed_components/
+#
+#       Compiled files, wherever they end up.
+#
+*.o
+*.a
+*.d
+*.elf
+*.map
+*.dis
+#
+#       Python.
+#
+__pycache__/
+*.pyc
+#
+#       Editors and operating systems.
+#
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+#
+#       The PC version's SD card.
+#
+source/runtime/storage/
+#
+#       Disks : not free to publish.
+#
+disks/
+/roms/
+source/tests/sanity/loops.c
+source/tests/sanity/dormann.c

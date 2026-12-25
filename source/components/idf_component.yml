@@ -1,0 +1,11 @@
+## *******************************************************************************************
+##
+##      Components the library uses, from the ESP-IDF component registry. TinyUSB, for the
+##      USB host, is downloaded by CMakeLists.txt.
+##
+##      esp_codec_dev sets up the ES8311 audio codec (the version Olimex's demo uses).
+##
+## *******************************************************************************************
+dependencies:
+  idf: ">=5.5.3,<5.6.0"
+  espressif/esp_codec_dev: "1.5.11"

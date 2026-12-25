@@ -1,0 +1,67 @@
+#
+#       ESP-IDF settings for every application on the ESP32-P4-PC.
+#
+#       The chip is before revision 3, and has 32MB of PSRAM (hex mode, 200MHz).
+#
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_HEX=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+#
+#       The program is copied from flash to PSRAM, and runs there. Flash is so slow (40MHz, 2 bits) that when the two cores'
+#       code didn't fit in the cache together, the 1541 ran at a tenth of its speed, or not, depending on the build.
+#
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+#
+#       A millisecond tick ; a big stack for the application, which runs in the main task.
+#
+CONFIG_FREERTOS_HZ=1000
+#
+#       Each task's time is counted, and which core it is on, for the log (COMGetTaskTimes()).
+#
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_FREERTOS_VTASKLIST_INCLUDE_COREID=y
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+#
+#       The application never gives the idle tasks time, so they are not watched.
+#
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=n
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n
+#
+#       The log goes over the USB-C port (USB Serial/JTAG).
+#
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+#
+#       Optimise for speed : the emulation is CPU bound.
+#
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+#
+#       The board's four USB-A sockets are all on its FE1.1s hub.
+#
+CONFIG_USB_HOST_HUBS_SUPPORTED=y
+CONFIG_USB_HOST_HUB_MULTI_LEVEL=y
+#
+#       Long file names on the SD card (or USB key), kept on the heap.
+#
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_MAX_LFN=255
+CONFIG_FATFS_API_ENCODING_UTF_8=y
+CONFIG_FATFS_USE_FASTSEEK=y
+#
+#       The network : its task is on core 1, with the video and sound, and its memory in PSRAM where
+#       it can be. Ten connections can be open, and some more be closing.
+#
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU1=y
+CONFIG_LWIP_MAX_SOCKETS=24
+CONFIG_LWIP_LOCAL_HOSTNAME="sam"
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+#
+#       The clock is set as soon as there is an address (there is only one of these).
+#
+CONFIG_LWIP_SNTP_STARTUP_DELAY=n
