@@ -1,5 +1,7 @@
 # Where it has got to
 
+**Version 1.0 is released**, and its own files were tried on Linux, Windows (Wine) and the board, where it keeps to full speed (25th December 2026).
+
 For whoever picks this up. Read it first, then `plans.md`.
 
 **It works** : it starts the disks that MAME does, on the PC and at full speed on the board. `../todo.md` has what is left.
