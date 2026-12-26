@@ -117,6 +117,7 @@ void AUDReset(int64_t now);
 //      sam_disk.c
 bool DSKInsert(int drive,const char *name);                                         // On the storage, or "" for none
 bool DSKInsertData(int drive,const char *name,const uint8_t *data,int size);        // Or one that has been read
+bool DSKCreate(const char *name);                                                   // Make an empty one's file
 const char *DSKWhere(int drive);
 bool DSKIsBusy(void);
 void DSKReset(void);

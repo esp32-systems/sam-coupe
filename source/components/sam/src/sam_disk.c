@@ -174,6 +174,19 @@ static bool _ReadEDSK(FDCDISK *d,const uint8_t *data,int size) {
     return true;
 }
 
+/**
+ * @brief      Make an empty disk's file. Its directory is all zeros, which is what the SAM has on one that is formatted.
+ */
+bool DSKCreate(const char *name) {
+    enum { SIZE = 819200,PART = 4096 };                                             // 80 tracks, both sides, 10 sectors of 512
+    static const uint8_t nothing[PART];
+    const int32_t h = STGIsAvailable() ? FSOpenMode((char *)name,FSMODE_CREATE | FSMODE_WRITE) : -1;
+    bool ok = h >= 0;
+    for (int i = 0;i < SIZE / PART && ok;i++) ok = FSWrite(h,(uint8_t *)nothing,PART) == PART;
+    if (h >= 0) ok = FSClose(h) >= 0 && ok;
+    return ok;
+}
+
 bool DSKInsertData(int drive,const char *name,const uint8_t *data,int size) {
     FDC *f = &sam.fdc[drive];
     FDCDISK new = { NULL };

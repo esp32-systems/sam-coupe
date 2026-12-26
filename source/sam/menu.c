@@ -182,6 +182,7 @@ static const ITEM items[] = {
 //      It lists the directories, the files that suit, and "(none)". The machine isn't reset.
 //
 #define NOTHING_IN      "(none)"
+#define NEW_ONE         "(make an empty one here)"
 
 static int _Compare(const void *a,const void *b) {
     const ENTRY *ea = a,*eb = b;
@@ -204,6 +205,7 @@ static void _AddEntry(const char *name,bool isDirectory) {
 static void _ReadDirectory(void) {
     entryCount = entry = top = 0;
     _AddEntry(NOTHING_IN,false);
+    _AddEntry(NEW_ONE,false);
     if (strcmp(directory,"/") != 0) _AddEntry("..",true);
     int first = entryCount;
     int32_t h = FSOpenDirectory(directory);
@@ -232,6 +234,22 @@ static void _Browse(int what) {
 }
 
 /**
+ * @brief      Make an empty disk in this directory. Its name is new, or new2 and so on if that is there.
+ */
+static bool _Create(char *name) {
+    FSOBJECTINFO info;
+    for (int n = 1;n < 100;n++) {
+        char number[4] = "";
+        if (n > 1) snprintf(number,sizeof(number),"%d",n);
+        const int length = snprintf(name,FS_MAXFILENAMESIZE+1,"%s/new%s%s",directory[1] ? directory : "",number,".mgt");
+        if (length > FS_MAXFILENAMESIZE) return false;
+        if (FSStatus(name,&info) == 0) continue;
+        return DSKCreate(name);
+    }
+    return false;
+}
+
+/**
  * @brief      Return, on the list.
  */
 static void _ChooseEntry(void) {
@@ -250,6 +268,7 @@ static void _ChooseEntry(void) {
     strcat(name,e->name);
     if (e->isDirectory) { strcpy(directory,name);_ReadDirectory();return; }         // Into one
     if (strcmp(e->name,NOTHING_IN) == 0) name[0] = '\0';
+    if (strcmp(e->name,NEW_ONE) == 0 && !_Create(name)) { _Say("It can't be made");return; }
     if (!DSKInsert(browsingFor,name)) { _Say("It can't be used");return; }
     settingsChanged = true;browsing = false;
 }
