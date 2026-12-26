@@ -46,3 +46,15 @@ At full speed, 50 frames a second.
 ## Version 1.1
 
 Lemmings and Prince of Persia start, from `.sdf` files. MasterDOS saves to an empty disk from the menu, and lists it. 40 disks end with the same picture as in version 1.0.
+
+## Playing them
+
+26th December 2026, on the PC. All 115 different game disks of the TOSEC collection were started, and keys pressed for a minute or two of the SAM's time (letters, digits, SPACE, RETURN and the cursor keys), with pictures on the way. Nobody listened.
+
+| | |
+| --- | --- |
+| They were played : things moved, scored, or were lost | Batz 'n Balls, Blokker, Boing!, Bowin and the Count Dracula, Defender, Dyzonium, Golden Sword of Bhakhor, Curse of the Serpent's Eye, Manic Miner, Mega 1's Quix, Myth, Prince of Persia (its first three rooms), SAM X, Tetris, Cosmos Cruiser |
+| They got to a menu, or wait for the mouse | Bombed Out, Domino Box, Football League Manager, Hexagonia, Highway Code, Impatience, Lemmings, Mind Games II, Ore Warz II, Pipe Mania, Sad Snail Collection, Sam Cards, Shanghai, Triltex |
+| Spectrum games made for the SAM, on 12 disks | Motos, Ruff and Reddy, Rainbow Islands, Operation Wolf, Cabal, Dragon Breed and Tetris 2 were played. APB, Platoon, Rex, Indiana Jones, Laser Squad, Impossamole, Ghouls 'n Ghosts and Fox get to their menus |
+| Its letters do nothing, in MAME either | Spectrum Games Disk 08 |
+| Snapshots for a Spectrum emulator, which don't start themselves | The 18 Spectrum Games Compilations but for 11, Spectrum Games Disks 1 to 6, and the "explosion" disks |
