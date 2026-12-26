@@ -266,3 +266,8 @@ void STGInitialise(void) {
 bool STGIsAvailable(void) {
     return true;
 }
+
+/**
+ * @brief      The board's LED flashes for this. A PC has none.
+ */
+void STGLoading(void) {}

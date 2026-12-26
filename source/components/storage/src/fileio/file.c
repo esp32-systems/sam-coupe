@@ -67,6 +67,7 @@ int32_t FSRead(int32_t handle,void *data,uint32_t size) {
     UINT readBytes;
     int32_t err = FSGetValidateHandle(handle,false,(void **)&pFile);                // Validate the handle and get the file object.
     if (err != 0) return err;
+    STGLoading();
     FRESULT fr = f_read(pFile,data,size,&readBytes);                                // Do the read.
     if (fr != FR_OK) return FSMapErrorCode(fr);                                     // Failed somehow.
     return (int32_t)readBytes;                                                      // Return the number of bytes read.

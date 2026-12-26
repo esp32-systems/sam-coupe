@@ -23,6 +23,7 @@ void STGInitialise(void) {
     if (isInitialised) return;
     isInitialised = true;
     COMInitialise();
+    STGStartLED();
     FSInitialise();                                                                 // The file and directory records,
     FSCDInitialise();                                                               // and the current directory.
     available = STGMount();

@@ -22,6 +22,7 @@
 
 void STGInitialise(void);                                                           // Start the storage (and the USB, for a key).
 APIX bool STGIsAvailable(void);                                                     // True if the card (or key) is mounted.
+void STGLoading(void);                                                              // Something is loading : flash the board's LED
 
 #define FS_MAXFILENAMESIZE (128)                                                    // Max size of a filename
 

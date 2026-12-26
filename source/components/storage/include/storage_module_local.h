@@ -40,6 +40,7 @@
 
 bool STGMount(void);                                                                // Mount the card or key (sdcard.c, usbkey.c).
 
+void STGStartLED(void);                                                             // (led.c)
 void FSInitialise(void);
 void FSCDInitialise(void);
 bool FSProcessFileName(char **pFileName);
