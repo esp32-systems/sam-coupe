@@ -391,6 +391,11 @@ static void _BrowseKey(uint8_t code) {
         case KEY_PAGEDOWN:  entry += LIST_ROWS;break;
         case KEY_ENTER: case KEY_KPENTER: _ChooseEntry();break;
         case KEY_ESC:       browsing = false;break;
+        default:
+            if (code >= KEY_A && code <= KEY_Z) for (int i = 1;i <= entryCount;i++) { // The first name with that letter, or the next
+                const int e = (entry + i) % entryCount;
+                if ((entries[e].name[0] | 0x20) == code - KEY_A + 'a') { entry = e;break; }
+            }
     }
     if (entry >= entryCount) entry = entryCount - 1;
     if (entry < 0) entry = 0;
