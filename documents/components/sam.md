@@ -18,3 +18,5 @@
 **Turbo** : `rate` is how many of the Z80's T-states are in each real one. It changes once a frame, to fill 95% of the time. Nothing waits then.
 
 **Disks** are kept as whole tracks, with their marks, as the controller sees them. Tracks that were written are put back in the file when both drives have been quiet for a second.
+
+**Which lines are drawn.** `VIDLine()` keeps a checksum of each line, in memory on the chip, and only queues those that have changed. Copying them all to the queue, which is off the chip, took longer than making the checksums.

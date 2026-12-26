@@ -4,9 +4,7 @@
 
 - Cassettes, MIDI, the network, the printer and the serial port.
 - Things that plug in : the Quazar Surround, the SAMDAC and other sound on the printer port, the Atom hard disk, the clock, and external memory (over 512K).
-- `.sdf` disks, which some protected games are on (Lemmings is one).
 - The light pen.
-- A new empty disk can't be made from the menu : `usage.md` says how to make one.
 
 ## What differs
 

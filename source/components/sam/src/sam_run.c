@@ -100,6 +100,7 @@ bool SAMUpdate(void) {
     #endif
     if (draw) { lastDrawn = now;statistics.drawn++; }
     SAMRunFrame(draw);
+    VIDFrame();
     statistics.frames++;
     const int taken = COMClockMicroseconds() - now;
     statistics.busy += taken;

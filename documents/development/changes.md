@@ -1,5 +1,12 @@
 # Changes, newest first
 
+## 26th December 2026 : version 1.1
+
+- **Version 1.1.**
+- `.sdf` disks, so the protected copies of Lemmings and Prince of Persia run.
+- Empty disks can be made from the menu.
+- The machine takes less of the board : 24% of core 0 in BASIC.
+
 ## 25th December 2026 : version 1.0
 
 - **Version 1.0 is released.**

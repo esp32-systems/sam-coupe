@@ -18,6 +18,8 @@
 //          MGT         Only the sectors : each track's side 0, then its side 1 (.dsk .mgt)
 //          SAD         "Aley's disk backup", then sides, tracks, sectors and the size of one in 64s. All of side 0 is first
 //          EDSK        "EXTENDED CPC DSK" : each sector with what its ID says. Only read
+//          SDF         6K for each track, side 0's first : how many sectors, then for each the status of reading its ID and its
+//                      data, its ID with the CRC, and its data. Nothing says what it is but its size and first ID. Only read
 //
 
 #include <stdlib.h>
@@ -36,6 +38,10 @@
 #define SAVE_FRAMES     (50)                                                        // After it is quiet
 #define SAD_HEADER      (22)
 #define EDSK_HEADER     (0x100)
+#define SDF_TRACK       (0x1800)
+#define SDF_BAD         (0x08)                                                      // The WD1772's status
+#define SDF_NOT_FOUND   (0x10)
+#define SDF_DELETED     (0x20)
 
 typedef struct {
     bool isSAD,isReadOnly;
@@ -174,6 +180,31 @@ static bool _ReadEDSK(FDCDISK *d,const uint8_t *data,int size) {
     return true;
 }
 
+static bool _IsSDF(const uint8_t *data,int size) {
+    static const uint8_t first[] = { 0,0,1 };                                       // The ID that the ROM starts from
+    return size > SDF_TRACK && size % (SDF_TRACK * 2) == 0 && data[0] >= 1 && data[0] <= 29 && memcmp(data + 3,first,3) == 0 && data[6] <= 3 &&
+           data[7] == 0xCA && data[8] == 0x6F;
+}
+
+static void _ReadSDF(FDCDISK *d,const uint8_t *data) {
+    static SECTOR s[32];
+    for (int i = 0;i < d->tracks * d->sides;i++) {
+        const uint8_t *p = data + i * SDF_TRACK,*end = p + SDF_TRACK;
+        const int all = *p++;
+        int count = 0;
+        for (int n = 0;n < all && n < 29 && p + 8 <= end;n++) {
+            const uint8_t idStatus = p[0],status = p[1];
+            SECTOR *t = &s[count];
+            memcpy(t->id,p + 2,4);p += 8;
+            if (idStatus != 0 || (status & SDF_NOT_FOUND)) continue;                // Its ID can't be read, or it has no data.
+            t->size = 128 << (t->id[3] & 3);t->data = p;t->isBad = (status & SDF_BAD) != 0;t->isDeleted = (status & SDF_DELETED) != 0;
+            p += t->size;
+            if (p <= end) count++;
+        }
+        _MakeTrack(_Track(d,i % d->tracks,i / d->tracks),s,count);
+    }
+}
+
 /**
  * @brief      Make an empty disk's file. Its directory is all zeros, which is what the SAM has on one that is formatted.
  */
@@ -192,9 +223,10 @@ bool DSKInsertData(int drive,const char *name,const uint8_t *data,int size) {
     FDCDISK new = { NULL };
     LAYOUT l = { .sectors = SECTORS,.size = SECTOR_SIZE };
     if (name[0] != '\0') {
-        const bool isEDSK = size > EDSK_HEADER && memcmp(data,"EXTENDED",8) == 0;
+        const bool isEDSK = size > EDSK_HEADER && memcmp(data,"EXTENDED",8) == 0,isSDF = _IsSDF(data,size);
         new.sides = 2;
         if (isEDSK) { new.tracks = data[0x30];new.sides = data[0x31];l.isReadOnly = true; }
+        else if (isSDF) { new.tracks = size / (SDF_TRACK * 2);l.isReadOnly = true; }
         else if (size > SAD_HEADER && memcmp(data,"Aley's disk backup",18) == 0) {
             l.isSAD = true;l.header = SAD_HEADER;
             new.sides = data[18];new.tracks = data[19];l.sectors = data[20];l.size = data[21] * 64;
@@ -210,7 +242,8 @@ bool DSKInsertData(int drive,const char *name,const uint8_t *data,int size) {
         new.data = _Allocate(new.sides * new.tracks * TRACK_SIZE);
         uint8_t *sectors = _Allocate(each);
         if (new.data == NULL || sectors == NULL || (isEDSK && !_ReadEDSK(&new,data,size))) { free(new.data);free(sectors);return false; }
-        for (int i = 0;i < new.tracks * new.sides && !isEDSK;i++) {
+        if (isSDF) _ReadSDF(&new,data);
+        for (int i = 0;i < new.tracks * new.sides && !isEDSK && !isSDF;i++) {
             const int track = i / new.sides,side = i % new.sides,at = _Where(&l,&new,track,side),left = size - at;
             memset(sectors,0,each);
             if (left > 0) memcpy(sectors,data + at,(left > each) ? each : left);

@@ -63,7 +63,9 @@ If a program looks for the mouse but you want its keys, choose "Mouse" in the me
 
 `.dsk` and `.mgt` files (819,200 bytes), `.sad` files, and "extended" `.dsk` files can be used. The last are only read. What is written to a disk is saved soon after the last of it.
 
-To make an empty disk, copy any `.dsk` file, and `FORMAT` the copy.
+To make an empty disk, choose "(make an empty one here)" for a drive in the menu. It is ready to save to, but has no DOS on it.
+
+`.sdf` files can be used too. They have protected games, such as Lemmings, and are only read.
 
 ## The menu
 

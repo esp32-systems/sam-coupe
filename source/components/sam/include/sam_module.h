@@ -58,10 +58,11 @@ typedef struct { uint8_t cell,what,value; } SAMCHANGE;
 
 typedef struct {
     uint8_t line,isPicture,mode,border,high,changes;                                // high : mode 3's colours, bits 2 and 3
+    uint8_t spare[2];                                                               // So that the rest are words
     uint8_t clut[16];
     uint8_t data[128];                                                              // Modes 1 and 2 : 32 of pixels, 32 of attributes
     SAMCHANGE change[SAM_CHANGES];                                                  // Last, as only those used are compared.
-} SAMLINE;
+} __attribute__((aligned(4))) SAMLINE;
 
 typedef struct {
     uint64_t cycles,busy;                                                           // T-states, and microseconds
@@ -107,6 +108,7 @@ bool VIDReady(void);                                                            
 void VIDFlush(void);                                                                // Wait until it has
 void VIDRedraw(void);                                                               // All of the next
 void VIDLine(const SAMLINE *l);
+void VIDFrame(void);                                                                // One has ended
 //      sam_sound.c
 #define SOUND_BEEPER    (32)                                                        // Less than that is one of the SAA1099's registers.
 bool AUDInitialise(int sampleRate);

@@ -35,7 +35,9 @@
 #define BLACK           (0x80)                                                      // When there is no picture
 
 static volatile bool redraw = true;                                                 // The next frame, all of it
-static SAMLINE *seen;                                                               // What is on the display
+static struct { uint32_t a,b; } seen[SAM_SHOWN];                                   // What is on the display : checksums
+
+#define TURN(x,n)       (((x) << (n)) | ((x) >> (32 - (n))))                        // A multiply only changes the bits above it
 static uint32_t colours[256];
 
 static void *_Allocate(int size) {
@@ -112,19 +114,37 @@ static void KEEPINRAM(_Coarse)(uint32_t *to,const uint8_t *p) {                 
     }
 }
 
+typedef struct { uint32_t a,b; } SUM;
+
 /**
- * @brief      Draw a line, if it isn't what is there already.
+ * @brief      Add to a checksum. It is of words, and then what bytes are left.
+ */
+static inline void _Add(SUM *s,const void *from,int size) {
+    const uint32_t *p = from;
+    for (;size >= 4;size -= 4,p++) { s->a = TURN(s->a ^ *p,13) * 0x9E3779B1u;s->b = TURN(s->b ^ *p,17) * 0x85EBCA6Bu; }
+    for (const uint8_t *q = (const uint8_t *)p;size > 0;size--,q++) { s->a = TURN(s->a ^ *q,13) * 0x9E3779B1u;s->b = TURN(s->b ^ *q,17) * 0x85EBCA6Bu; }
+}
+
+/**
+ * @brief      Is it to be drawn ? Not if it is what is there already. It is known by a checksum, in memory on the chip : on the
+ *             board, copying the line to the queue takes longer than making that.
+ */
+static bool KEEPINRAM(_IsWanted)(const SAMLINE *l) {
+    static bool all = false;
+    if (l->line == 0) { all = redraw;redraw = false; }
+    SUM s = { 0,1 };
+    _Add(&s,l,l->isPicture ? offsetof(SAMLINE,change) : offsetof(SAMLINE,data));
+    _Add(&s,l->change,l->changes * sizeof(SAMCHANGE));
+    if (!all && seen[l->line].a == s.a && seen[l->line].b == s.b) return false;
+    seen[l->line].a = s.a;seen[l->line].b = s.b;
+    return true;
+}
+
+/**
+ * @brief      Draw a line.
  */
 static void KEEPINRAM(_Do)(const SAMLINE *l) {
-    static bool all = false;
     static uint8_t decoded[SAM_WIDTH * 2];
-    if (l->line == 0) { all = redraw;redraw = false; }
-    SAMLINE *was = &seen[l->line];
-    const size_t size = offsetof(SAMLINE,change) + l->changes * sizeof(SAMCHANGE);
-    const bool isSame = l->isPicture ? memcmp(was,l,size) == 0 :
-                        memcmp(was,l,offsetof(SAMLINE,data)) == 0 && memcmp(was->change,l->change,l->changes * sizeof(SAMCHANGE)) == 0;
-    if (!all && isSame) return;
-    memcpy(was,l,size);
     const bool isFine = l->isPicture && l->mode == 2;
     _Decode(l,decoded,isFine);
     uint8_t *buffer = DSPRowBuffer();
@@ -141,13 +161,15 @@ static void KEEPINRAM(_Do)(const SAMLINE *l) {
 #ifdef RUNTIME
 
 static bool _QueueInitialise(void) { return true; }
-void VIDLine(const SAMLINE *l) { _Do(l); }
+void VIDLine(const SAMLINE *l) { if (_IsWanted(l)) _Do(l); }
 bool VIDReady(void) { return true; }
 void VIDFlush(void) { }
+void VIDFrame(void) { }
 
 #else
 
 #define JOBS            (256)                                                       // More than a frame, and a power of 2
+#define MOST_LEFT       (64)                                                        // Of the last frame, for another to be drawn
 #define WAKE_AT         (8)                                                         // Waking the task costs more than queueing.
 #define VIDEO_CORE      (1)
 #define VIDEO_PRIORITY  (3)                                                         // Below the sound's and USB's
@@ -172,15 +194,18 @@ static void KEEPINRAM(_Task)(void *arg) {
 static void KEEPINRAM(_Wake)(void) { if (GET(sleeping)) xTaskNotifyGive(task); }
 
 void KEEPINRAM(VIDLine)(const SAMLINE *l) {
+    if (!_IsWanted(l)) return;
     if (added - GET(taken) >= JOBS) { _Wake();while (added - GET(taken) >= JOBS) { } }
     SAMLINE *to = &jobs[added % JOBS];                                              // Only what is used is copied.
     memcpy(to,l,l->isPicture ? sizeof(SAMLINE) - sizeof(to->change) : offsetof(SAMLINE,data));
     memcpy(to->change,l->change,l->changes * sizeof(SAMCHANGE));
     SET(added,added + 1);
-    if (l->line == SAM_SHOWN - 1 || added - GET(taken) >= WAKE_AT) _Wake();
+    if (added - GET(taken) >= WAKE_AT) _Wake();
 }
 
-bool KEEPINRAM(VIDReady)(void) { return GET(taken) == GET(added); }
+bool KEEPINRAM(VIDReady)(void) { return added - GET(taken) < MOST_LEFT; }
+
+void KEEPINRAM(VIDFrame)(void) { if (GET(taken) != added) _Wake(); }
 
 /**
  * @brief      Wait until everything queued is drawn, as the frame buffer is wanted.
@@ -188,7 +213,7 @@ bool KEEPINRAM(VIDReady)(void) { return GET(taken) == GET(added); }
 void VIDFlush(void) {
     if (xTaskGetCurrentTaskHandle() == task) return;                                // (It is the drawing that wants it.)
     _Wake();
-    while (!VIDReady()) vTaskDelay(1);
+    while (GET(taken) != added) vTaskDelay(1);
 }
 
 static bool _QueueInitialise(void) {
@@ -202,9 +227,8 @@ static bool _QueueInitialise(void) {
 #endif
 
 bool VIDInitialise(void) {
-    seen = _Allocate(SAM_SHOWN * sizeof(SAMLINE));
     _MakeColours();
-    return seen != NULL && _QueueInitialise();
+    return _QueueInitialise();
 }
 
 

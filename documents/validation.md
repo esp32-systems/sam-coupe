@@ -22,7 +22,6 @@ Over a dozen more games, demos and magazines get to a title that looks right.
 | | |
 | --- | --- |
 | Colonel Monk's Music | It only shows the SAM's name, in MAME too |
-| Lemmings | It is an `.sdf` file, which can't be used |
 
 ## By hand
 
@@ -40,6 +39,10 @@ At full speed, 50 frames a second.
 
 | | Core 0 |
 | --- | --- |
-| BASIC | 30% |
-| Lyra 3, a busy demo | 36% |
-| Lyra 3 with turbo | 30MHz, 5 times as fast |
+| BASIC | 24% (30% in version 1.0) |
+| Lyra 3, a busy demo | 29% (36% in version 1.0) |
+| Lyra 3 with turbo | 36MHz, 6 times as fast (30MHz) |
+
+## Version 1.1
+
+Lemmings and Prince of Persia start, from `.sdf` files. MasterDOS saves to an empty disk from the menu, and lists it. 40 disks end with the same picture as in version 1.0.
