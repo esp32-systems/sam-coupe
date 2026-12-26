@@ -14,6 +14,6 @@ The SAM Coupé, for the Olimex ESP32-P4-PC, Linux and Windows, by `/aux/systems/
 - [x] On the board, at full speed.
 - [x] The documents.
 - [x] Its repository, and version 1.0.
-- [ ] 11. Version 1.1 : `.sdf` disks, empty disks, and less of core 0
+- [x] 11. Version 1.1 : `.sdf` disks, empty disks, and less of core 0
 
 `../todo.md` has what could come after.

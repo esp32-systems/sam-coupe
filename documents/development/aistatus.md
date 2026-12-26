@@ -1,6 +1,6 @@
 # Where it has got to
 
-**Version 1.0 is released**, and its own files were tried on Linux, Windows (Wine) and the board, where it keeps to full speed (25th December 2026).
+**Version 1.1 is released**, and its own files were tried on Linux, Windows (Wine) and the board, where it keeps to full speed (26th December 2026).
 
 For whoever picks this up. Read it first, then `plans.md`.
 
