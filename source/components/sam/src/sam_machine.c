@@ -246,8 +246,8 @@ static void KEEPINRAM(_Out)(uint16_t port,uint8_t data) {
 int Z80Execute(int cycles) { return DBGExecute(cycles); }
 
 static void _DebugInfo(int line,char *buffer) {
-    if (line == 0) sprintf(buffer,"PG %02X%02X%02X",sam.lmpr,sam.hmpr,sam.vmpr);
-    if (line == 1) sprintf(buffer,"LN %3d",lineNow);
+    if (line == 0) sprintf(buffer,"LM\t%02X\tHM\t%02X",sam.lmpr,sam.hmpr);
+    if (line == 1) sprintf(buffer,"VM\t%02X\tLN\t%d",sam.vmpr,lineNow);
 }
 static void _DebugReset(void) { SAMPressReset(); }
 static uint8_t _DebugPage(int page,uint16_t offset) { return _RAM(page)[offset]; }
@@ -363,6 +363,9 @@ static void KEEPINRAM(_RunLine)(void) {
 }
 
 void KEEPINRAM(SAMRunFrame)(bool draw) {
+    #ifdef CPU_DEBUGGER
+    DBGNewFrame();
+    #endif
     const uint64_t before = z80.totalCycles;
     isDrawing = draw;
     rate = turbo ? turboRate : 1;

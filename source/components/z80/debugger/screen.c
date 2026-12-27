@@ -17,8 +17,8 @@
 //                                      I, R and IM
 //          Rows 0-7, columns 35-37     Flags S Z Y H X P N C, one a line
 //          Rows 9-11, columns 34-39    Interrupts (IFF1, halted), the breakpoint
-//          Rows 13-15                  The machine's lines (the banks, the video's
-//                                      control, the line), cycles
+//          Rows 13-15                  The machine's lines 0 and 1 (the banks, the line), and
+//                                      cycles. Its lines 2 and 3 are at the right of rows 12 and 8
 //          Row 16                      The page the memory is, if it isn't what the Z80 sees
 //          Rows 17-24                  Memory from the data address
 //
@@ -70,6 +70,43 @@ static void _LowerCase(char *s) {
 }
 
 /**
+ * @brief      A line of the machine's own : names and values in turn, with a tab between each, "LN\t123\tBK\t4". They go under
+ *             the registers, the names and values each in their own columns.
+ *
+ * @param[in]  row     Where
+ * @param[in]  first   0, or 2 to start in the right hand pair of columns
+ * @param[in]  end     The column to stop before
+ */
+static void _Fields(int row,int first,int end,const char *text) {
+    static const uint8_t columns[5] = { 23,27,33,36,40 };                           // Name, value, name, value
+    for (int i = first;i < 4;i++) {
+        const char *tab = strchr(text,'\t');
+        int length = (tab != NULL) ? (int)(tab - text) : (int)strlen(text),room = ((tab != NULL) ? columns[i + 1] : end) - columns[i];
+        char part[20];
+        if (tab != NULL && (i & 1)) room--;                                         // (A space before the next name)
+        if (columns[i] + room > end) room = end - columns[i];
+        if (length > room) length = room;
+        if (length > 0) { memcpy(part,text,length);part[length] = '\0';_Text(columns[i],row,part,(i & 1) ? DBG_DATA : DBG_ADDRESS,DBG_BACKGROUND); }
+        if (tab == NULL) return;
+        text = tab + 1;
+    }
+}
+
+static uint64_t frameStart = 0;                                                     // The cycle count when this frame began
+
+/**
+ * @brief      The machine calls this when each frame begins.
+ */
+void DBGNewFrame(void) { frameStart = z80.totalCycles; }
+
+static void _Cycles(int col,int row) {                                              // Since then (a reset can put the count back)
+    char buffer[12];
+    const uint64_t now = z80.totalCycles;
+    snprintf(buffer,sizeof(buffer),"%u",(unsigned)(now < frameStart ? now : now - frameStart));
+    _Text(col,row,buffer,DBG_DATA,DBG_BACKGROUND);
+}
+
+/**
  * @brief      Fill the grid with the debugger screen.
  */
 void DBGDrawScreen(void) {
@@ -118,15 +155,15 @@ void DBGDrawScreen(void) {
     else _Text(36,11,"----",DBG_DATA,DBG_BACKGROUND);
 
     if (dbgInfo != NULL) {                                                          // The machine's own lines
-        for (int i = 0;i < 2;i++) {
+        static const uint8_t rows[4] = { 13,14,12,8 };                              // The last two only have a name and a value
+        for (int i = 0;i < 4;i++) {
             buffer[0] = '\0';
             dbgInfo(i,buffer);
-            buffer[17] = '\0';
-            _Text(23,13 + i,buffer,DBG_DATA,DBG_BACKGROUND);
+            _Fields(rows[i],(i < 2) ? 0 : 2,40,buffer);
         }
     }
     _Text(23,15,"CY",DBG_ADDRESS,DBG_BACKGROUND);
-    _Hex(27,15,(uint32_t)z80.totalCycles,8,DBG_DATA,DBG_BACKGROUND);
+    _Cycles(27,15);
 
     if (dbg.page >= 0) {                                                            // Which page the memory is
         snprintf(buffer,sizeof(buffer),"Page %d",dbg.page);

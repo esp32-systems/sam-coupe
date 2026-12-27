@@ -46,6 +46,21 @@ A mouse is the SAM's mouse. Gamepads are its joysticks, and any of the four butt
 
 If a program looks for the mouse but you want its keys, choose "Mouse" in the menu, then restart.
 
+## The debugger
+
+| | |
+| --- | --- |
+| Scroll Lock | Stop, and run again |
+| F5, Escape | Run |
+| F7, F8 | One instruction, or over a call |
+| F9 | A breakpoint at the top line, or none |
+| F2 | Back to where it is |
+| F3, then F4 and F6 | The memory is a page of the RAM, and the one before or after |
+| F1 | Restart |
+| 0-9, A-F | The code's address. With Shift, the memory's |
+| Up, Down | The memory, a screenful back or on |
+| Tab, held | The picture |
+
 ## Disks
 
 "Restart, and start drive 1" does it all. By hand : press RETURN, then F9.
@@ -73,3 +88,11 @@ It chooses the memory, ROM, disks, speeds, mouse and volume. The memory and ROM 
 
 - **RESET and BREAK** are the buttons at the back of a real one. RESET keeps what is in memory, and BREAK stops a program.
 - **Z80** : "Turbo" gives the processor all the time there is. The picture and the clock stay as they were, but most games are then too fast.
+
+## Controlling it from the PC
+
+`source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or with `-r` the PC version, if that was started with `-control`. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands, as `-h` does.
+
+```
+control.py shot   save the display, as shot.png
+```
