@@ -416,8 +416,12 @@ def Picture(link):
 
 def Rows(link):
     rows = []
-    for y in range(720):
-        reply = link.Command("LINE","{0:X}".format(y))
+    while True:                                                                 # (Not every display has 720)
+        try:
+            reply = link.Command("LINE","{0:X}".format(len(rows)))
+        except ControlError:
+            if len(rows) < 720: raise
+            break
         if reply == "=":
             rows.append(rows[-1])
         else:
@@ -879,7 +883,7 @@ def Shot(link,storage,words,args):
     local = words[0] if words else "shot.png"
     rows = Picture(link)
     if local.lower().endswith(".ppm"):
-        with open(local,"wb") as f: f.write(b"P6\n1280 720\n255\n" + b"".join(rows))
+        with open(local,"wb") as f: f.write("P6\n{0} {1}\n255\n".format(len(rows[0]) // 3,len(rows)).encode() + b"".join(rows))
     else:
         SavePNG(local,rows)
     print(local)
