@@ -3,26 +3,33 @@
 # *******************************************************************************************
 #
 #       Name :      control.py
-#       Purpose :   Control the SAM Coupe emulator (on the board, or the PC) from the PC.
-#       Date :      24th December 2026
+#       Purpose :   Control the emulator, on the board or on the PC, from the PC.
+#       Date :      27th December 2026
 #       Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 #
 # *******************************************************************************************
 # *******************************************************************************************
 #
-#       It talks to the control part (components/control) over the board's USB-C port, or the
-#       runtime's TCP port (make run ARGS=-control). The board's log is off while it does.
+#       This file is the same in every one of the emulators. What belongs to one machine, its
+#       registers, its joysticks and drives, and its own commands, is in machine.py beside it.
 #
-#       Files on the storage (SD card) can be listed, copied, renamed and deleted. The machine
-#       can be reset, stopped and run for a number of frames, its registers, memory and video
-#       RAM read and changed, programs loaded, and the display saved.
+#       It talks to the emulator's control part over the board's USB-C port, or the runtime's
+#       TCP port (make run ARGS=-control). The board's log is off while it does.
 #
 #       Run with no arguments, or -h, for the commands. Needs pyserial for the board.
+#
+#       In machine.py : NAME, GREETING, and any of the settings below. A function there replaces
+#       the one here with the same name, a command there the one here, and HAS names those of the
+#       optional commands that the machine has.
 #
 # *******************************************************************************************
 # *******************************************************************************************
 
-import argparse,os,socket,struct,subprocess,sys,time,zlib
+import argparse,glob,os,socket,struct,subprocess,sys,textwrap,time,zlib
+
+sys.modules.setdefault("control",sys.modules[__name__])                         # (So that machine.py's "control" is this one.)
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path: sys.path.insert(0,HERE)
 
 DEFAULT_PORT = "COM3" if os.name == "nt" else "/dev/ttyACM0"
 RUNTIME_PORT = "tcp:localhost:6565"
@@ -33,7 +40,40 @@ class ControlError(Exception):
 
 # *******************************************************************************************
 #
-#                               The link to the board or runtime
+#                                   What a machine may set
+#
+# *******************************************************************************************
+
+ROMS = ""                                                                       # The directory in /roms, and in build/roms
+
+FRAME_RATE = 60                                                                 # Frames a second, if the emulator doesn't say
+CPU = "The CPU"                                                                 # What its speed is called
+PARTS = []                                                                      # What PROFILE times, if it does : [ (name, what it is) ]
+
+REGISTERS = []                                                                  # Their names, as they are sent
+REGISTER_ROW = 8                                                                # How many go on a line, or a list of how many on each
+FLAGS = None                                                                    # (which register, the letters of its lowest bits)
+ADDRESS_DIGITS = 4
+MEMORIES = {}                                                                   # Other memory than the CPU's : { "ram":("PEEKRAM","POKERAM",what it is) }
+                                                                                # With {0} in the words, a number comes first : peek bank 3 1000
+
+JOYSTICK = { "up":1,"down":2,"left":4,"right":8,"fire":16 }
+PLAYERS = { "1":"0","2":"1" }                                                   # Its number here, and as it is sent. Empty for only one
+JOYSTICK_WORD = "JOYSTICK"                                                      # Or JOY, which is given the frames
+
+DRIVES = {}                                                                     # The same : { "a":"0","b":"1" }
+TYPE_AT_ONCE = 200                                                              # How many characters it takes
+TYPING = (8,12)                                                                 # Frames for each key typed, and more for RETURN. None : it says
+CART_WORD = "CART"                                                              # What the emulator calls these
+START_WORD = "START"
+BARE_NONE = False                                                               # If it takes "-" as it is, for nothing
+LOAD_AT = "file"                                                                # Where load puts it : its first two bytes say. Or an address, or None
+MENU_COLUMNS = 40
+START_DIRECTORY = "/"                                                           # Where try puts a file
+
+# *******************************************************************************************
+#
+#                              The link to the board or runtime
 #
 # *******************************************************************************************
 
@@ -100,13 +140,13 @@ class Link:
                     line = self._ReadLine(end - time.time())
                 except ControlError:
                     break
-                if line.startswith("OK SAMCONTROL"):
+                if line.startswith("OK " + machine.GREETING):
                     time.sleep(0.05)                                            # Anything after it : discard.
                     self.buffer = b""
                     self._Receive()
                     self.lastReply = time.time()
                     return
-        raise ControlError("The SAM does not answer : is the emulator running ?")
+        raise ControlError("{0} does not answer : is the emulator running ?".format(machine.NAME[:1].upper() + machine.NAME[1:]))
 
     #
     #       Send a command, return the reply after OK (or raise its error).
@@ -145,9 +185,22 @@ def Hex(data):
 def Name(name):
     return Hex(name.encode("utf-8"))
 
+def Hex(data):
+    return data.hex().upper() if len(data) > 0 else ""
+
+def Name(name):                                                                 # As it is sent
+    return Hex(name.encode("utf-8"))
+
+def Text(data):                                                                 # And as it comes back
+    data = bytes.fromhex(data)
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode("latin-1")
+
 # *******************************************************************************************
 #
-#                                   Files on the storage
+#                                    Files on the storage
 #
 # *******************************************************************************************
 
@@ -160,7 +213,7 @@ class Storage:
         entries = []
         for item in reply.split(",") if reply != "" else []:
             kind,size,name = item.split(":",2)
-            name = bytes.fromhex(name).decode("utf-8")
+            name = Text(name)
             if name not in (".",".."):
                 entries.append((name,kind == "D",int(size,16)))
         return sorted(entries,key = lambda e: (not e[1],e[0].lower()))
@@ -228,14 +281,9 @@ class Storage:
 
 # *******************************************************************************************
 #
-#                                       The machine
+#                                 Keys, joysticks and typing
 #
 # *******************************************************************************************
-
-FRAME_RATE = 6000000 / (312 * 384)                                                # 50.08 frames a second
-
-JOYSTICK = { "left":1,"right":2,"up":4,"down":8,"fire":16 }
-REGISTERS = [ "AF","BC","DE","HL","IX","IY","SP","PC","AF'","BC'","DE'","HL'","I","R","IM","IFF" ]
 
 #
 #       Keys, by name, as their USB codes. SHIFT, CTRL, ALT and WIN are bits of a byte.
@@ -251,7 +299,6 @@ KEYS.update({ chr(49 + i):0x1E + i for i in range(9) })
 KEYS.update({ "f{0}".format(i + 1):0x3A + i for i in range(12) })
 MODIFIERS = { "ctrl":0x01,"shift":0x02,"alt":0x04,"win":0x08,"rctrl":0x10,"rshift":0x20,"altgr":0x40 }
 
-
 def PressKeys(link,text,seconds):                                               # Joined with +
     modifiers,codes = 0,[]
     for name in text.lower().split("+") if text != "+" else [ "shift","=" ]:
@@ -266,14 +313,50 @@ def PressKeys(link,text,seconds):                                               
     link.Command("KEYS","0")
 
 #
-#       The text on the screen. Attributes, which set colours and so on, are spaces.
+#       Text is typed by the emulator. It takes a time for each key, or says how many are left.
 #
-def TypeText(link,text):
-    text = text.replace("\\n","\n")
-    for at in range(0,len(text),200):
-        part = text[at:at + 200]
-        link.Command("TYPE",Hex(part.encode("latin-1")))
-        time.sleep((len(part) * 8 + part.count("\n") * 12) / FRAME_RATE + 0.2)
+def TypeBytes(text):                                                            # What is sent for it
+    return text.replace("\\n","\n").encode("latin-1")
+
+def TypeText(link,text,timeout = 60):
+    data = TypeBytes(text)
+    for at in range(0,len(data),TYPE_AT_ONCE):
+        part = data[at:at + TYPE_AT_ONCE]
+        link.Command("TYPE",Hex(part))
+        if TYPING is None:
+            WaitTyped(link,timeout)
+        else:
+            time.sleep((len(part) * TYPING[0] + part.count(b"\n") * TYPING[1]) / FRAME_RATE + 0.2)
+
+def WaitTyped(link,timeout = 60):
+    end = time.time() + timeout
+    while int(link.Command("TYPE"),16) != 0:
+        if time.time() > end:
+            raise ControlError("Nothing is taking what is typed")
+        time.sleep(0.05)
+
+#
+#       The moves of a joystick : names joined with +, and :n to hold them for n frames, or :0 until the next.
+#
+def Move(text):
+    names,_,frames = text.lower().partition(":")
+    bits = 0
+    for name in names.split("+"):
+        if name in ("","none"):
+            continue
+        if name not in JOYSTICK:
+            raise ControlError("No move {0} : {1}".format(name," ".join(JOYSTICK)))
+        bits |= JOYSTICK[name]
+    return bits,int(frames) if frames != "" else None
+
+def Joystick(link,player,bits):
+    link.Command(JOYSTICK_WORD,*([ player ] if player is not None else []),"{0:X}".format(bits),*([ "0" ] if JOYSTICK_WORD == "JOY" else []))
+
+# *******************************************************************************************
+#
+#                                    Running, and memory
+#
+# *******************************************************************************************
 
 def WaitFrames(link,timeout):                                                   # Until RUN's frames are done
     end = time.time() + timeout
@@ -283,7 +366,7 @@ def WaitFrames(link,timeout):                                                   
         time.sleep(0.02)
 
 #
-#       Memory, as the CPU sees it (PEEK), a bank (BANK <n>).
+#       Memory, as the CPU sees it (PEEK), or another kind a machine has.
 #
 def ReadMemory(link,address,count,command = "PEEK"):
     data = b""
@@ -300,7 +383,25 @@ def Dump(address,data):
     for i in range(0,len(data),16):
         row = data[i:i+16]
         text = "".join(chr(b) if 0x20 <= b < 0x7F else "." for b in row)
-        print("{0:05X}  {1:<48} {2}".format(address + i," ".join("{0:02X}".format(b) for b in row),text))
+        print("{0:0{3}X}  {1:<48} {2}".format(address + i," ".join("{0:02X}".format(b) for b in row),text,ADDRESS_DIGITS))
+
+#
+#       The registers, from what REGS replies.
+#
+def Flags(value):
+    names = FLAGS[1]
+    return "".join(c if value & (1 << (len(names) - 1 - i)) else "." for i,c in enumerate(names))
+
+def ShowRegisters(link,values):
+    pairs = [ (n,"{0}={1}".format(n,v)) for n,v in zip(REGISTERS,values) ]
+    counts = REGISTER_ROW if isinstance(REGISTER_ROW,list) else [ REGISTER_ROW ] * len(pairs)
+    for count in counts:
+        row,pairs = pairs[:count],pairs[count:]
+        if not row: break
+        line = "  ".join(p[1] for p in row)
+        if FLAGS is not None and FLAGS[0] in [ p[0] for p in row ]:
+            line += "  " + Flags(int(values[REGISTERS.index(FLAGS[0])],16))
+        print(line)
 
 #
 #       The display, as rows of red, green and blue bytes, and saved as a PNG.
@@ -332,12 +433,13 @@ def SavePNG(name,rows):
 
 # *******************************************************************************************
 #
-#                               How fast it goes, and what takes the time
+#                         How fast it goes, and what takes the time
 #
 # *******************************************************************************************
 
 def Stats(link):                                                                # us, cycles, us busy, frames, drawn, memory
-    return [int(v,16) for v in link.Command("STATS").split()]
+    values = [int(v,16) for v in link.Command("STATS").split()]
+    return values if len(values) > 5 else values[:4] + [ values[3] ] + values[4:] # (Two of them don't say how many were drawn.)
 
 def Tasks(link):                                                                # name : (core, us since the last time)
     reply = link.Command("TASKS")
@@ -347,6 +449,12 @@ def Tasks(link):                                                                
         tasks[name] = (int(core),int(us,16))
     return tasks
 
+def RealRate(link):                                                             # Frames a second, where it isn't always the same
+    return FRAME_RATE
+
+def Parts(link):                                                                # Ticks a second, then of each part
+    return [int(v,16) for v in link.Command("PROFILE").split()] if PARTS else []
+
 def Measure(link,seconds,speed,cores):
     old = int(link.Command("SPEED"),16)
     paused = link.Command("STATUS").split()[0] == "1"
@@ -354,37 +462,41 @@ def Measure(link,seconds,speed,cores):
     link.Command("SPEED","{0:X}".format(speed))
     try:
         time.sleep(1)                                                           # (Settle.)
-        a = Stats(link);Tasks(link)
+        a,p = Stats(link),Parts(link)
+        Tasks(link)
         time.sleep(seconds)
-        b = Stats(link);tasks = Tasks(link)
+        b,q = Stats(link),Parts(link)
+        tasks = Tasks(link)
     finally:
         link.Command("SPEED","{0:X}".format(old))
         if paused:
             link.Command("PAUSE")
     us,cycles,busy,frames,drawn = [b[i] - a[i] for i in range(5)]
-    print("{0} for {1:.1f} seconds".format("Flat out" if speed == 0 else "{0} times real speed".format(speed),us / 1e6))
+    real = 1e6 / b[6] if len(b) > 6 else RealRate(link)
+    print("{0} for {1:.1f} seconds".format(SpeedName(speed),us / 1e6))
     print("  Frames          : {0:.1f} a second ({1:.2f} times real speed), {2:.1f} of them drawn".format(
-        frames * 1e6 / us,frames * 1e6 / us / FRAME_RATE,drawn * 1e6 / us))
-    print("  The CPU         : {0:.2f}MHz".format(cycles / us))
+        frames * 1e6 / us,frames * 1e6 / us / real,drawn * 1e6 / us))
+    print("  {0:<15} : {1:.3f}MHz".format(CPU,(cycles & 0xFFFFFFFFFFFFFFFF) / us))
     print("  The machine     : {0:.1f}% of core 0, and of the rest, control, USB and waiting".format(busy * 100 / us))
     print("  Memory free     : {0}K on the chip".format(b[5] // 1024))
     if cores:
-        if not tasks:
-            print("(The PC has no tasks.)")
-        for core in (0,1,-1):
-            names = sorted((n for n in tasks if tasks[n][0] == core and tasks[n][1] * 1000 > us),key = lambda n: -tasks[n][1])
-            if core == 0 and tasks:
-                print("  Core 0          : main has all but what is shown")
-            for n in names:
-                if n != "main":
-                    print("  {0:<15} : {1:<14} {2:5.1f}%".format("Core {0}".format(core) if core >= 0 else "Either core",
-                          "idle" if n.startswith("IDLE") else n,tasks[n][1] * 100 / us))
+        for i,(name,what) in enumerate(PARTS):
+            print("      {0:<10} {1:6.1f}%   {2}".format(name,(q[i + 1] - p[i + 1]) * 100 / (us * q[0] / 1e6),what))
+        ShowCores(us,tasks)
 
-# *******************************************************************************************
-#
-#                                           Commands
-#
-# *******************************************************************************************
+def ShowCores(us,tasks):
+    if not tasks:
+        print("(The PC has no tasks.)")
+    for core in (0,1,-1):
+        if core == 0 and tasks:
+            print("  Core 0          : main has all but what is shown")
+        for n in sorted((n for n in tasks if tasks[n][0] == core and tasks[n][1] * 1000 > us),key = lambda n: -tasks[n][1]):
+            if n != "main":
+                print("  {0:<15} : {1:<14} {2:5.1f}%".format("Core {0}".format(core) if core >= 0 else "Either core",
+                      "idle" if n.startswith("IDLE") else n,tasks[n][1] * 100 / us))
+
+def SpeedName(n):
+    return "Flat out" if n == 0 else "{0} times real speed".format(n)
 
 #
 #       Where one of the board's cores spends its time : a timer keeps the address being run, 4000 times a
@@ -398,11 +510,11 @@ def Profile(link,core1,lines):
         some = link.Command("PROFILE","0","{0:X}".format(len(where))).split()
         if not some: break
         where += some
-    here = os.path.dirname(os.path.abspath(__file__))
-    elf = os.path.join(here,"..","sam","build","board","p4","firmware.elf")
+    elf = glob.glob(os.path.join(HERE,"..","*","build","board","p4","firmware.elf"))
+    if not elf: raise ControlError("The board's program hasn't been built here")
     tool = os.path.expanduser("~/.platformio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-addr2line")
     different = sorted(set(where))
-    out = subprocess.run([ tool,"-f","-e",elf ] + different,capture_output = True,text = True).stdout.split("\n")
+    out = subprocess.run([ tool,"-f","-e",elf[0] ] + different,capture_output = True,text = True).stdout.split("\n")
     names = {}
     for i,a in enumerate(different):
         place = os.path.basename(out[i * 2 + 1].split(" ")[0])
@@ -436,47 +548,391 @@ def ReadNumber(text):
         return int(text[1:])
     return int(text,16)
 
+# *******************************************************************************************
+#
+#                                           Commands
+#
+# *******************************************************************************************
+
+GROUPS = [ "files","media","machine","memory","input","picture" ]               # The order of the help
+COMMANDS = {}                                                                   # name : (group, usage, help, low, high, function)
+OPTIONAL = {}                                                                   # Those only some machines have : in HAS
+ALIASES = { "cartridge":"cart","program":"start","play":"try","text":"screen" } # Other words for them
+
+HAS = "regs type load"                                                          # The optional ones that a machine has
+
+#
+#       What follows it is a command : how it is used, what it does, and how many words it takes. One that is used
+#       in several ways has a line of each for each of them.
+#
+def Command(usage,text,group = "machine",words = (0,0)):
+    def Add(function):
+        COMMANDS[usage.split()[0]] = (group,usage,text,words[0],words[1],function)
+        return function
+    return Add
+
+def Optional(usage,text,group = "machine",words = (0,0)):
+    def Add(function):
+        OPTIONAL[usage.split()[0]] = (group,usage,text,words[0],words[1],function)
+        return function
+    return Add
+
+#
+#       A setting : shown, or changed to one of its values, which are sent as 0, 1 and so on.
+#
+def Setting(name,text,values = ("off","on"),group = "machine"):
+    @Command("{0} [{1}]".format(name," | ".join(values)),text,group,(0,1))
+    def Change(link,storage,words,args):
+        if words and words[0].lower() not in values:
+            raise ControlError("It can be " + " or ".join(values))
+        print(values[int(link.Command(name.upper(),*[ values.index(w.lower()) for w in words ]),16)])
+
+def Need(words,low,high,usage):
+    if not low <= len(words) <= high:
+        raise ControlError("usage : " + usage)
+
+MANY = 9999
+
+#
+#       Files.
+#
+@Command("ls [dir]","list the storage (SD card)","files",(0,1))
+def List(link,storage,words,args):
+    for name,isDirectory,size in storage.List(words[0] if words else "/"):
+        print("{0:>10}  {1}".format("<dir>" if isDirectory else size,name))
+
+@Command("get <file> [local]","copy a file from the storage","files",(1,2))
+def Get(link,storage,words,args):
+    local = words[1] if len(words) > 1 else os.path.basename(words[0])
+    data = storage.ReadAll(words[0])
+    with open(local,"wb") as f: f.write(data)
+    print("{0} : {1} bytes".format(local,len(data)))
+
+@Command("put <local> ... [file|dir/]","copy a file to the storage, or several into a directory","files",(1,MANY))
+def PutFiles(link,storage,words,args):
+    target = words[-1] if len(words) > 1 else ""
+    files = words[:-1] if len(words) > 1 else words
+    if len(files) > 1 and not target.endswith("/"):
+        raise ControlError("Several files go into a directory : end its name with /")
+    for local in files:
+        Put(storage,local,target + os.path.basename(local) if target == "" or target.endswith("/") else target)
+
+def Put(storage,local,name):
+    with open(local,"rb") as f: data = f.read()
+    storage.WriteAll(name,data,Progress(name,len(data)))
+    print("{0} : {1} bytes".format(name,len(data)))
+
+@Command("rm <file> ...","delete files, or empty directories","files",(1,MANY))
+def Remove(link,storage,words,args):
+    for name in words:
+        storage.Delete(name)
+
+@Command("mv <old> <new>","rename a file","files",(2,2))
+def Rename(link,storage,words,args):
+    storage.Rename(words[0],words[1])
+
+@Command("mkdir <dir>","make a directory","files",(1,1))
+def MakeDirectory(link,storage,words,args):
+    storage.MakeDirectory(words[0])
+
+@Optional("roms [local dir]","put the ROMs in /roms/{ROMS} (from build/roms/{ROMS})","files",(0,1))
+def PutROMs(link,storage,words,args):
+    source = words[0] if words else os.path.join(HERE,"../../build/roms",ROMS)
+    if not os.path.isdir(source) or not os.listdir(source):
+        raise ControlError("There are none in {0} : see documents/roms.md".format(source))
+    for name in ("/roms","/roms/" + ROMS):
+        if not storage.Exists(name): storage.MakeDirectory(name)
+    for name in sorted(os.listdir(source)):
+        Put(storage,os.path.join(source,name),"/roms/{0}/{1}".format(ROMS,name))
+
+#
+#       What is in the machine. With no name they say what is, and - takes it out.
+#
+def Given(name):
+    return ("-" if BARE_NONE else Name("-")) if TakenOut(name) else Name(name)
+
+def Drive(name):                                                                # As it is sent
+    if name.lower() not in DRIVES:
+        raise ControlError("The drives are " + " ".join(DRIVES))
+    return DRIVES[name.lower()]
+
+def TakenOut(name):                                                             # - or none, for nothing
+    return name.lower() in ("-","none")
+
+def ShowIn(place,name):
+    print("{0} : {1}".format(place,name or "nothing"))
+
+@Optional("disk [drive] [name | -]","what is in the drives ({DRIVES}), or change it","media",(0,2))
+def Disk(link,storage,words,args):
+    if len(words) == 1 and words[0].lower() not in DRIVES:                      # Only a name : the first drive
+        words = [ list(DRIVES)[0],words[0] ]
+    for drive in [ words[0].lower() ] if words else DRIVES:
+        ShowIn(drive,InDrive(link,Drive(drive),*words[1:]))
+
+def InDrive(link,drive,name = None):                                            # What is in it, after putting it there if it is given
+    return Text(link.Command("DISK",drive,*([ Given(name) ] if name is not None else []),timeout = 60).strip())
+
+@Optional("eject [drive]","take a disk out","media",(0,1))
+def Eject(link,storage,words,args):
+    InDrive(link,Drive(words[0] if words else list(DRIVES)[0]),"-")
+
+@Optional("tape [name | -]","what tape is in and where it is, or change it","media",(0,1))
+def Tape(link,storage,words,args):
+    reply = link.Command("TAPE",*[ Given(w) for w in words ],timeout = 60).split(" ") # Where it is, perhaps if it turns, and its name
+    name = reply[-1] if len(reply) > 1 and len(reply[-1]) > 1 else ""
+    turns = len(reply) > 1 and reply[1] == "1"
+    print("nothing" if name == "" else "{0}, at {1}%{2}".format(Text(name),int(reply[0],16),", turning" if turns else ""))
+
+@Optional("rewind","the tape","media")
+def Rewind(link,storage,words,args):
+    link.Command("REWIND")
+
+@Optional("cart [name | -]","what cartridge is in, or change it","media",(0,1))
+def Cart(link,storage,words,args):
+    ShowIn("cartridge",Text(link.Command(CART_WORD,*[ Given(w) for w in words ],timeout = 60).split(" ")[0]))
+
+@Optional("start <file>","start a file that is on the storage","media",(1,1))
+def Start(link,storage,words,args):
+    link.Command(START_WORD,Name(words[0]),timeout = 60)
+
+@Optional("try <local>","copy a file from the PC to the storage, and start it","media",(1,1))
+def Try(link,storage,words,args):
+    directory = START_DIRECTORY.strip("/")
+    if directory and not storage.Exists("/" + directory): storage.MakeDirectory("/" + directory)
+    name = "{0}/try{1}".format("/" + directory if directory else "",os.path.splitext(words[0])[1].lower())
+    Put(storage,words[0],name)
+    COMMANDS["start"][5](link,storage,[ name ],args)
+
+#
+#       The machine.
+#
+@Command("reset","turn it off and on")
+def Reset(link,storage,words,args):
+    link.Command("RESET")
+
+@Command("pause","stop it")
+def Pause(link,storage,words,args):
+    link.Command("PAUSE")
+
+@Command("resume","and let it go on")
+def Resume(link,storage,words,args):
+    link.Command("RESUME")
+
+@Command("run <frames>","run that many frames (in decimal), then pause",words = (1,1))
+def RunFrames(link,storage,words,args):
+    link.Command("RUN","{0:X}".format(int(words[0])))
+    WaitFrames(link,args.timeout)
+
+@Command("status","paused or not, and the frame count")
+def Status(link,storage,words,args):
+    paused,left,frames = link.Command("STATUS").split()[:3]
+    print("{0}, {1} frames run{2}".format("Paused" if paused == "1" else "Running",int(frames,16),
+                                          ", {0} to run".format(int(left,16)) if int(left,16) else ""))
+
+@Command("speed [n]","show or set the speed : 1-16 times, 0 flat out",words = (0,1))
+def Speed(link,storage,words,args):
+    print(SpeedName(int(link.Command("SPEED",*[ "{0:X}".format(int(w)) for w in words ]),16)))
+
+@Optional("turbo [0 | 1]","the CPU faster than the real one",words = (0,1))
+def Turbo(link,storage,words,args):
+    print("Turbo" if link.Command("TURBO",*[ OnOff(w) for w in words ]) == "1" else "Real speed")
+
+def OnOff(word):
+    word = { "on":"1","off":"0" }.get(word.lower(),word)
+    if not word.isdigit(): raise ControlError("It is 0 or 1, or on or off")
+    return word
+
+@Optional("sound","what was played in the last 10ms")
+def Sound(link,storage,words,args):
+    data = bytes.fromhex(link.Command("SOUND"))
+    left = struct.unpack("<{0}h".format(len(data) // 2),data)[::2]
+    middle = (max(left) + min(left)) / 2
+    ups = [i for i in range(1,len(left)) if left[i - 1] < middle <= left[i]]
+    print("{0} from top to bottom (of 65535)".format(max(left) - min(left)) +
+          (", about {0:.0f}Hz".format(48000 * (len(ups) - 1) / (ups[-1] - ups[0])) if len(ups) > 1 else ""))
+
+@Optional("network","its state, and its address")
+def Network(link,storage,words,args):
+    state,address = (link.Command("NETWORK").split(" ",1) + [""])[:2]
+    print(address or ("Off","Not working","No cable","No address yet","Ready")[int(state,16)])
+
+@Command("bench [seconds]","run flat out for a time (default 10) : its speed",words = (0,1))
+def Bench(link,storage,words,args):
+    Measure(link,float(words[0]) if words else 10,0,False)
+
+@Command("cores [seconds] [speed]","what each core is doing (default : 10 seconds, real speed)",words = (0,2))
+def Cores(link,storage,words,args):
+    Measure(link,float(words[0]) if words else 10,int(words[1]) if len(words) > 1 else 1,True)
+
+@Optional("profile [core] [lines]","where the board's time goes, by function or line, over 2 seconds",words = (0,2))
+def ProfileCore(link,storage,words,args):
+    Profile(link,"1" in words,"lines" in words)
+
+#
+#       The CPU, and memory.
+#
+@Optional("regs [reg=value ...]","show the registers, or change them ({REGISTERS})","memory",(0,MANY))
+def Registers(link,storage,words,args):
+    SetRegisters(link,words)
+    ShowRegisters(link,link.Command("REGS").split())
+
+def SetRegisters(link,words):
+    for setting in words:
+        if "=" not in setting:
+            raise ControlError("usage : regs [reg=value ...]")
+        reg,value = setting.split("=",1)
+        link.Command("SETREG",reg.upper(),"{0:X}".format(Number(value)))
+
+@Command("peek [{MEMORIES}] <address> [count]","show memory, as the CPU sees it{KINDS}","memory",(1,4))
+def Peek(link,storage,words,args):
+    command,words = Kind(words,0)
+    words = words or [ "0" ]
+    Need(words,1,2,"peek <address> [count]")
+    address = Number(words[0])
+    Dump(address,ReadMemory(link,address,Number(words[1]) if len(words) > 1 else 0x40,command))
+
+@Command("poke [{MEMORIES}] <address> <byte> ...","change memory","memory",(2,MANY))
+def Poke(link,storage,words,args):
+    command,words = Kind(words,1)
+    Need(words,2,MANY,"poke <address> <byte> ...")
+    WriteMemory(link,Number(words[0]),bytes(Number(w) & 0xFF for w in words[1:]),command)
+
+def Kind(words,write):                                                          # Which memory it is, and what is left
+    if words[0].lower() not in MEMORIES:
+        return ("PEEK","POKE")[write],words
+    command,words = MEMORIES[words[0].lower()][write],words[1:]
+    if command is None:
+        raise ControlError("That can't be changed")
+    if "{0" in command:
+        if not words: raise ControlError("Which one ?")
+        command,words = command.format("{0:X}".format(Number(words[0]))),words[1:]
+    return command,words
+
+@Optional("load <local> [address] [go]","put a program from the PC in memory, and start it there","memory",(1,3))
+def Load(link,storage,words,args):
+    go = len(words) > 1 and words[-1] == "go"
+    if go: words = words[:-1]
+    with open(words[0],"rb") as f: data = f.read()
+    if len(words) > 1:
+        address = Number(words[1])
+    elif LOAD_AT == "file":                                                     # Its first two bytes say
+        address,data = data[0] | (data[1] << 8),data[2:]
+    elif LOAD_AT is None:
+        raise ControlError("At which address ?")
+    else:
+        address = LOAD_AT
+    WriteMemory(link,address,data)
+    if go: link.Command("SETREG","PC","{0:X}".format(address))
+    print("${0:0{2}X}-${1:0{2}X}".format(address,address + len(data) - 1,ADDRESS_DIGITS))
+
+#
+#       Keys, joysticks and mouse.
+#
+@Optional("type <text>","type it ; \\n is RETURN","input",(1,MANY))
+def Type(link,storage,words,args):
+    TypeText(link," ".join(words),args.timeout)
+
+@Command("key <keys> ...","press keys, one after another. Those joined with + go together (ctrl+shift+a) ; scroll is the debugger's","input",(1,MANY))
+def Key(link,storage,words,args):
+    for keys in words:
+        PressKeys(link,keys,0.08)
+        time.sleep(0.04)
+
+@Optional("joy [player] <moves> ...","move a joystick : {JOYSTICK}, one after another. Those joined with + go together (left+fire), "
+          "and left:20 holds it for 20 frames, left:0 until the next","input",(1,MANY))
+def Joy(link,storage,words,args):
+    player = None
+    if PLAYERS:
+        player = PLAYERS[words[0].lower()] if words[0].lower() in PLAYERS else list(PLAYERS.values())[0]
+        if words[0].lower() in PLAYERS: words = words[1:]
+    if not words: raise ControlError("usage : joy [player] <moves> ... : " + " ".join(JOYSTICK))
+    for bits,frames in [ Move(w) for w in words ]:
+        Joystick(link,player,bits)
+        if frames != 0:
+            time.sleep(0.15 if frames is None else frames / FRAME_RATE)
+            Joystick(link,player,0)
+            time.sleep(0.03)
+
+@Optional("mouse <across> <down> [buttons]","move the mouse, with buttons down (1 left, 2 right, 4 middle)","input",(2,3))
+def Mouse(link,storage,words,args):
+    link.Command("MOUSE",*[ "{0:X}".format(int(w) & 0xFFFF) for w in words ])
+
+@Optional("nmi","send the CPU a non maskable interrupt","input")
+def NMI(link,storage,words,args):
+    link.Command("NMI")
+
+@Optional("menu","the emulator's menu, as text","picture")
+def Menu(link,storage,words,args):
+    reply = link.Command("MENU").split()
+    text = bytes.fromhex(reply[1]).decode("latin-1") if reply else ""
+    for row in range(0,len(text),MENU_COLUMNS):
+        print((">" if row // MENU_COLUMNS == int(reply[0],16) else " ") + text[row:row + MENU_COLUMNS].rstrip())
+    if not reply:
+        print("It is shut")
+
+@Optional("screen","the text on the screen","picture")
+def Screen(link,storage,words,args):
+    print("\n".join(ScreenLines(link)).rstrip())
+
+@Command("shot [local]","save the display, as a PNG file (default shot.png), or a .ppm","picture",(0,1))
+def Shot(link,storage,words,args):
+    local = words[0] if words else "shot.png"
+    rows = Picture(link)
+    if local.lower().endswith(".ppm"):
+        with open(local,"wb") as f: f.write(b"P6\n1280 720\n255\n" + b"".join(rows))
+    else:
+        SavePNG(local,rows)
+    print(local)
+
+# *******************************************************************************************
+#
+#                                       Running one
+#
+# *******************************************************************************************
+
+#
+#       machine.py's commands were put in COMMANDS as it was read, and what else is in it goes over what is here.
+#
+import machine
+globals().update({ n:v for n,v in vars(machine).items() if not n.startswith("_") })
+for name in OPTIONAL:
+    if name not in COMMANDS and (name in HAS.split() or (name == "roms" and ROMS) or (name in ("disk","eject") and DRIVES)):
+        COMMANDS[name] = OPTIONAL[name]
+
+def HelpGroups():                                                               # The commands, in groups, for this machine
+    settings = { "ROMS":ROMS,"DRIVES":" ".join(DRIVES),"REGISTERS":" ".join(REGISTERS),"JOYSTICK":" ".join(JOYSTICK),
+                 "MEMORIES":" | ".join(k + (" <n>" if "{0" in v[0] else "") for k,v in MEMORIES.items()),
+                 "KINDS":"".join(" ; {0} : {1}".format(k,v[2]) for k,v in MEMORIES.items()) }
+    groups = []
+    for group in GROUPS:
+        commands = []
+        lines = [ pair for c in COMMANDS.values() if c[0] == group for pair in zip(c[1].split("\n"),c[2].split("\n")) ]
+        for usage,text in lines:                                                # (Some have several, a line for each.)
+            for name,value in settings.items():
+                usage = usage.replace("[{" + name + "}] ","[" + value + "] " if value else "")
+                text = text.replace("{" + name + "}",value)
+            commands.append((usage,text))
+        if commands: groups.append((group,commands))
+    return groups
+
+def OldWords():
+    return sorted((o,n) for o,n in ALIASES.items() if n.split()[0] in COMMANDS and o not in COMMANDS)
+
+def Help():
+    lines = [ "commands:" ]
+    for _,commands in HelpGroups():
+        for usage,text in commands:
+            first = "  {0:<29} ".format(usage)
+            if len(first) > 32: lines.append(first.rstrip());first = " " * 32
+            lines += textwrap.wrap(text,100,initial_indent = first,subsequent_indent = " " * 32) or [ first.rstrip() ]
+        lines.append("")
+    old = [ "{0} ({1})".format(o,n) for o,n in OldWords() ]
+    if old: lines += textwrap.wrap("old words that still work : " + ", ".join(old),100,subsequent_indent = "  ") + [ "" ]
+    return "\n".join(lines) + "numbers are hex ($ or 0x may go before them, # for decimal), but counts of frames and seconds are decimal."
+
 def Main():
-    parser = argparse.ArgumentParser(description = "Control the SAM Coupe emulator, on the board or on the PC.",
-        formatter_class = argparse.RawDescriptionHelpFormatter,
-        epilog = """commands:
-  ls [dir]                      list the storage (SD card)
-  get <file> [local]            copy a file from the storage
-  put <local> ... [file|dir/]   copy a file to the storage, or several into a directory
-  rm <file> ...                 delete files, or empty directories
-  mv <old> <new>                rename a file
-  mkdir <dir>                   make a directory
-  roms [local dir]              put the ROMs in /roms/samcoupe (from build/roms/samcoupe)
-
-  reset [256 | 512]             turn it off and on, perhaps with that much memory (K)
-  resetkey, breakkey            press the reset button, or BREAK (its NMI)
-  sound                         what was played in the last 10ms
-  disk [drive] [name | -]       what is in the drives (0 or 1), or change it. The controller is there
-  joy <0 | 1> <moves>   ...  move a joystick : up down left right fire, one after another. Those
-                                joined with + go together (left+fire)
-  mouse <across> <down> [n]     move it (decimal) ; buttons are 1 left, 2 right, 4 middle
-  pause / resume                stop and start it
-  run <frames>                  run that many frames, then pause
-  profile [core] [lines]        where the board's time goes, by function or line, over 2 seconds
-  turbo [n]                     the Z80's (0 or 1)
-  speed [n]                     show or set the speed : 1-16 times, 0 flat out
-  status                        paused or not, and the frame count
-  network                       its state, and its address
-
-  regs [reg=value ...]          show the Z80's registers, or change them
-  peek <address> [count]        show memory, as the Z80 sees it
-  poke <address> <byte> ...     change memory
-  type <text>                   type it ; \\n is ENTER
-  key <keys> ...                press keys, one after another. Those joined with + go
-                                together (ctrl+shift+a) ; scroll is the debugger's
-  load <local> [address] [go]   put a program from the PC in memory, where its first two bytes
-                                say (or as it is, at an address), and start it there
-
-  shot [local]                  save the display, as a PNG file (default shot.png)
-  bench [seconds]               run flat out for a time (default 10) : its speed
-  cores [seconds] [speed]       what each core is doing (default : 10 seconds, real speed)
-
-numbers are hex ($ or 0x may go before them, # for decimal).""")
+    parser = argparse.ArgumentParser(description = "Control {0}, on the board or on the PC.".format(NAME + "'s emulator"),
+        formatter_class = argparse.RawDescriptionHelpFormatter,epilog = Help())
     parser.add_argument("--port",help = "the board's port (default {0}), or tcp:host:port".format(DEFAULT_PORT))
     parser.add_argument("-r","--runtime",action = "store_true",help = "the PC version, at " + RUNTIME_PORT)
     parser.add_argument("-t","--timeout",type = float,default = 60,help = "seconds to wait for run")
@@ -493,164 +949,17 @@ numbers are hex ($ or 0x may go before them, # for decimal).""")
         link.Close()
     return 0
 
-def Need(words,low,high,usage):
-    if not low <= len(words) <= high:
-        raise ControlError("usage : " + usage)
-
-def Run(link,words,args):
-    command,words = words[0].lower(),words[1:]
-    storage = Storage(link)
-    if command == "ls":
-        Need(words,0,1,"ls [dir]")
-        for name,isDirectory,size in storage.List(words[0] if words else "/"):
-            print("{0:>10}  {1}".format("<dir>" if isDirectory else size,name))
-    elif command == "get":
-        Need(words,1,2,"get <file> [local]")
-        data = storage.ReadAll(words[0])
-        local = words[1] if len(words) > 1 else os.path.basename(words[0])
-        open(local,"wb").write(data)
-        print("{0} : {1} bytes".format(local,len(data)))
-    elif command == "put":
-        Need(words,1,999,"put <local> ... [file|dir/]")
-        target = words.pop() if len(words) > 1 else ""
-        if len(words) > 1 and not target.endswith("/"):
-            raise ControlError("Several files go into a directory : end its name with /")
-        for local in words:
-            name = target + os.path.basename(local) if target == "" or target.endswith("/") else target
-            data = open(local,"rb").read()
-            storage.WriteAll(name,data,Progress(name,len(data)))
-            print("{0} : {1} bytes".format(name,len(data)))
-    elif command == "rm":
-        Need(words,1,999,"rm <file> ...")
-        for name in words:
-            storage.Delete(name)
-    elif command == "mv":
-        Need(words,2,2,"mv <old> <new>")
-        storage.Rename(words[0],words[1])
-    elif command == "roms":
-        Need(words,0,1,"roms [local dir]")
-        source = words[0] if words else os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../build/roms/samcoupe")
-        if not os.path.isdir(source) or not os.listdir(source): raise ControlError("There are none in {0} : see documents/roms.md".format(source))
-        for name in ("/roms","/roms/samcoupe"):
-            if (name.split("/")[-1],True) not in [ (n,d) for n,d,_ in storage.List(name.rsplit("/",1)[0] or "/") ]: storage.MakeDirectory(name)
-        for name in sorted(os.listdir(source)):
-            data = open(os.path.join(source,name),"rb").read()
-            storage.WriteAll("/roms/samcoupe/" + name,data,Progress(name,len(data)))
-            print("/roms/samcoupe/{0} : {1} bytes".format(name,len(data)))
-    elif command == "mkdir":
-        Need(words,1,1,"mkdir <dir>")
-        storage.MakeDirectory(words[0])
-    elif command == "reset":
-        Need(words,0,1,"reset [256 | 512]")
-        if words and words[0] not in ("256","512"): raise ControlError("reset [256 | 512]")
-        link.Command("RESET",*words)
-    elif command == "resetkey":
-        Need(words,0,0,"resetkey")
-        link.Command("RESETKEY")
-    elif command == "breakkey":
-        Need(words,0,0,"breakkey")
-        link.Command("BREAKKEY")
-    elif command == "disk":
-        Need(words,0,2,"disk [drive] [name | -]")
-        if words and words[0] not in ("0","1"): raise ControlError("The drives are 0 and 1")
-        for drive in words[0] if words else "01":
-            name = link.Command("DISK",drive,*[ Name(w) for w in words[1:] ],timeout = 60)
-            print("{0} : {1}".format(drive,bytes.fromhex(name).decode("utf-8") or "nothing"))
-    elif command == "joy":
-        Need(words,2,99,"joy <0 | 1> <moves>   ...")
-        for move in words[1:]:
-            names = move.lower().split("+")
-            if words[0] not in ("0","1") or any(n not in JOYSTICK for n in names): raise ControlError("joy <0 | 1> <" + " ".join(JOYSTICK) + ">")
-            link.Command("JOYSTICK",words[0],"{0:X}".format(sum(JOYSTICK[n] for n in names)))
-            time.sleep(0.15)
-            link.Command("JOYSTICK",words[0],"0")
-            time.sleep(0.03)
-    elif command == "mouse":
-        Need(words,2,3,"mouse <across> <down> [buttons]")
-        link.Command("MOUSE",*[ "{0:X}".format(int(w) & 0xFFFF) for w in words ])
-    elif command == "sound":
-        Need(words,0,0,"sound")
-        data = bytes.fromhex(link.Command("SOUND"))
-        left = struct.unpack("<{0}h".format(len(data) // 2),data)[::2]
-        middle = (max(left) + min(left)) / 2
-        ups = [i for i in range(1,len(left)) if left[i - 1] < middle <= left[i]]
-        print("{0} from top to bottom (of 65535)".format(max(left) - min(left)) +
-              (", about {0:.0f}Hz".format(48000 * (len(ups) - 1) / (ups[-1] - ups[0])) if len(ups) > 1 else ""))
-    elif command == "pause":
-        link.Command("PAUSE")
-    elif command == "resume":
-        link.Command("RESUME")
-    elif command == "run":
-        Need(words,1,1,"run <frames> (decimal)")
-        link.Command("RUN","{0:X}".format(int(words[0])))
-        WaitFrames(link,args.timeout)
-    elif command == "profile":
-        Need(words,0,2,"profile [core] [lines]")
-        Profile(link,"1" in words,"lines" in words)
-    elif command == "speed":
-        Need(words,0,1,"speed [n]")
-        n = int(link.Command("SPEED",*["{0:X}".format(int(w)) for w in words]),16)
-        print("Flat out" if n == 0 else "{0} times real speed".format(n))
-    elif command == "turbo":
-        Need(words,0,1,"turbo [0|1]")
-        print("turbo" if link.Command("TURBO",*words) == "1" else "real")
-    elif command == "network":
-        Need(words,0,0,"network")
-        state,address = (link.Command("NETWORK").split(" ",1) + [""])[:2]
-        print(address or ("Off","Not working","No cable","No address yet","Ready")[int(state,16)])
-    elif command == "status":
-        paused,left,frames = link.Command("STATUS").split()
-        print("{0}, {1} frames run".format("Paused" if paused == "1" else "Running",int(frames,16)))
-    elif command == "regs":
-        for setting in words:
-            if "=" not in setting:
-                raise ControlError("usage : regs [reg=value ...]")
-            reg,value = setting.split("=",1)
-            link.Command("SETREG",reg.upper(),"{0:X}".format(Number(value)))
-        values = link.Command("REGS").split()
-        for at in (0,8): print("  ".join("{0}={1}".format(n,v) for n,v in list(zip(REGISTERS,values))[at:at + 8]))
-    elif command == "peek":
-        Need(words,1,2,"peek <address> [count]")
-        address = Number(words[0])
-        Dump(address,ReadMemory(link,address,Number(words[1]) if len(words) > 1 else 0x40))
-    elif command == "poke":
-        Need(words,2,999,"poke <address> <byte> ...")
-        WriteMemory(link,Number(words[0]),bytes(Number(w) & 0xFF for w in words[1:]))
-    elif command == "type":
-        Need(words,1,999,"type <text>")
-        TypeText(link," ".join(words))
-    elif command == "key":
-        Need(words,1,999,"key <keys> ...")
-        for keys in words:
-            PressKeys(link,keys,0.08)
-            time.sleep(0.04)
-    elif command == "load":
-        go = len(words) > 1 and words[-1] == "go"
-        if go:
-            words.pop()
-        Need(words,1,2,"load <local> [address] [go]")
-        data = open(words[0],"rb").read()
-        if len(words) > 1:
-            address = Number(words[1])
-        else:
-            address,data = data[0] | (data[1] << 8),data[2:]
-        WriteMemory(link,address,data)
-        if go:
-            link.Command("SETREG","PC","{0:X}".format(address))
-        print("${0:04X}-${1:04X}".format(address,address + len(data) - 1))
-    elif command == "shot":
-        Need(words,0,1,"shot [local]")
-        local = words[0] if words else "shot.png"
-        SavePNG(local,Picture(link))
-        print(local)
-    elif command == "bench":
-        Need(words,0,1,"bench [seconds]")
-        Measure(link,float(words[0]) if words else 10,0,False)
-    elif command == "cores":
-        Need(words,0,2,"cores [seconds] [speed]")
-        Measure(link,float(words[0]) if words else 10,int(words[1]) if len(words) > 1 else 1,True)
-    else:
+def Run(link,words,args = None):
+    args = args or argparse.Namespace(timeout = 60,verbose = False)
+    command,words = words[0].lower(),list(words[1:])
+    if command not in COMMANDS and command in ALIASES:                          # (An old word may be two of the new ones.)
+        command,*first = ALIASES[command].split()
+        words = first + words
+    if command not in COMMANDS:
         raise ControlError("Unknown command {0} (-h for the commands)".format(command))
+    _,usage,_,low,high,function = COMMANDS[command]
+    Need(words,low,high,usage.replace("[{MEMORIES}] ","").replace("\n","\n        "))
+    function(link,Storage(link),words,args)
 
 if __name__ == "__main__":
     try:
@@ -661,6 +970,6 @@ if __name__ == "__main__":
     except ValueError as e:                                                     # (A count, speed or player.)
         print("Error : not a number :",e,file = sys.stderr)
         sys.exit(1)
-    except (FileNotFoundError,PermissionError) as e:
+    except OSError as e:
         print("Error :",e,file = sys.stderr)
         sys.exit(1)
