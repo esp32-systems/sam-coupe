@@ -19,7 +19,7 @@ from control import *
 
 NAME = "the SAM"
 GREETING = "SAMCONTROL"
-ROMS = "samcoupe"
+ROMS = "sam-coupe"
 HAS = "turbo sound network profile regs load type joy mouse"
 FRAME_RATE = 6000000 / (312 * 384)   # 50.08 frames a second
 REGISTERS = [ "AF","BC","DE","HL","IX","IY","SP","PC","AF'","BC'","DE'","HL'","I","R","IM","IFF" ]

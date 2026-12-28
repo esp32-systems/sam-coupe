@@ -28,8 +28,8 @@
 #define DIRECTORY       "/"
 #define FILE_NAME       "/samcoupe.cfg"
 #else
-#define DIRECTORY       "/samcoupe"
-#define FILE_NAME       "/samcoupe/samcoupe.cfg"                                        // The rest of the card is for other things.
+#define DIRECTORY       "/sam-coupe"
+#define FILE_NAME       "/sam-coupe/samcoupe.cfg"                                        // The rest of the card is for other things.
 #endif
 #define FILE_SIZE       (2048)                                                      // The most that is read
 #define USUAL_VOLUME    (70)

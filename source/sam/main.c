@@ -122,7 +122,7 @@ static bool _CheckROMs(void) {
     for (int i = 0;i < SAM_ROMS && !isROMAsked;i++) if (SAMHasROM(i)) { SAMSetROM(i);return true; }
     roms[SAMGetROM()].isOptional = false;
     CTLSetWaiting(true);
-    if (!ROMLoad("samcoupe",roms,CTLUpdate)) return false;
+    if (!ROMLoad("sam-coupe",roms,CTLUpdate)) return false;
     CTLSetWaiting(false);
     return true;
 }
@@ -147,7 +147,7 @@ int MAINPROGRAM(void) {
     SNDInitialise();
     NETInitialise();
     if (!SAMInitialise()) { LOG("Not enough memory");return 1; }
-    if (!ROMLoad("samcoupe",roms,CTLUpdate)) return 1;
+    if (!ROMLoad("sam-coupe",roms,CTLUpdate)) return 1;
     SAMSetROMs(roms);
     const bool hasSound = AUDInitialise(SNDGetSampleFrequency());
     INPInitialise();
