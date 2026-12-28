@@ -44,7 +44,8 @@ class ControlError(Exception):
 #
 # *******************************************************************************************
 
-ROMS = ""                                                                       # The directory in /roms, and in build/roms
+ROMS = ""                                                                       # Its directory in build/roms
+ROM_DIRECTORY = ""                                                              # Where they go on the storage, if not /<ROMS>/system
 
 FRAME_RATE = 60                                                                 # Frames a second, if the emulator doesn't say
 CPU = "The CPU"                                                                 # What its speed is called
@@ -639,15 +640,16 @@ def Rename(link,storage,words,args):
 def MakeDirectory(link,storage,words,args):
     storage.MakeDirectory(words[0])
 
-@Optional("roms [local dir]","put the ROMs in /roms/{ROMS} (from build/roms/{ROMS})","files",(0,1))
+@Optional("roms [local dir]","put the ROMs in {ROM_DIRECTORY} (from build/roms/{ROMS})","files",(0,1))
 def PutROMs(link,storage,words,args):
     source = words[0] if words else os.path.join(HERE,"../../build/roms",ROMS)
     if not os.path.isdir(source) or not os.listdir(source):
         raise ControlError("There are none in {0} : see documents/roms.md".format(source))
-    for name in ("/roms","/roms/" + ROMS):
+    to = ROM_DIRECTORY or "/{0}/system".format(ROMS)
+    for name in ("/" + to.split("/")[1],to):
         if not storage.Exists(name): storage.MakeDirectory(name)
     for name in sorted(os.listdir(source)):
-        Put(storage,os.path.join(source,name),"/roms/{0}/{1}".format(ROMS,name))
+        Put(storage,os.path.join(source,name),to + "/" + name)
 
 #
 #       What is in the machine. With no name they say what is, and - takes it out.
@@ -904,7 +906,7 @@ for name in OPTIONAL:
         COMMANDS[name] = OPTIONAL[name]
 
 def HelpGroups():                                                               # The commands, in groups, for this machine
-    settings = { "ROMS":ROMS,"DRIVES":" ".join(DRIVES),"REGISTERS":" ".join(REGISTERS),"JOYSTICK":" ".join(JOYSTICK),
+    settings = { "ROMS":ROMS,"ROM_DIRECTORY":ROM_DIRECTORY or "/{0}/system".format(ROMS),"DRIVES":" ".join(DRIVES),"REGISTERS":" ".join(REGISTERS),"JOYSTICK":" ".join(JOYSTICK),
                  "MEMORIES":" | ".join(k + (" <n>" if "{0" in v[0] else "") for k,v in MEMORIES.items()),
                  "KINDS":"".join(" ; {0} : {1}".format(k,v[2]) for k,v in MEMORIES.items()) }
     groups = []

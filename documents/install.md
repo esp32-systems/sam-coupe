@@ -28,7 +28,7 @@ If you build it yourself, the file is `source/sam/build/board/p4/firmware.factor
 
 ### Adding the ROM
 
-Put the board's SD card in your PC. Create a folder on it called `roms`, and inside that a folder called `samcoupe`. Copy `rom30.z5` into the `samcoupe` folder, then put the card back in the board and restart it.
+Put the board's SD card in your PC. Create a folder on it called `sam-coupe`, and inside that a folder called `system`. Copy `rom30.z5` into the `system` folder, then put the card back in the board and restart it.
 
 If the ROM is missing, the screen says so, and the emulator starts when it is there.
 
@@ -49,7 +49,7 @@ sudo usermod -aG dialout $USER
 There is nothing to install: the emulator runs from its own folder.
 
 1. Unpack the Windows download into a folder, such as `C:\sam`. Keep `sam.exe` and `SDL3.dll` together.
-2. In that folder, create a folder called `roms`, and inside that a folder called `samcoupe`.
+2. In that folder, create a folder called `roms`, and inside that a folder called `sam-coupe`.
 3. Copy `rom30.z5` into it.
 4. Double-click `sam.exe`. The SAM starts, with its name at the bottom of a striped screen.
 

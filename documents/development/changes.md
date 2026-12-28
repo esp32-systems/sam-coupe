@@ -2,7 +2,7 @@
 
 ## Not released yet
 
-- **Its directories on the SD card have the same name as the project** : `/samcoupe` is now `/sam-coupe`, and `/roms/samcoupe` is `/roms/sam-coupe`. Rename yours, or it won't find your files.
+- **On the SD card, everything is in `/sam-coupe`** : the ROMs in `/sam-coupe/system`, which were in `/roms`. It was `/samcoupe` for the rest. Move yours, or it won't find them.
 
 ## 28th December 2026 : version 1.3
 

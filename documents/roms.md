@@ -2,7 +2,7 @@
 
 It isn't included, as it is copyright.
 
-**Put `rom30.z5` in `/roms/sam-coupe` on the SD card.** On a PC that is `roms/sam-coupe`, in the directory that the program is in, or `build/roms/sam-coupe` if you built it yourself.
+**Put `rom30.z5` in `/sam-coupe/system` on the SD card.** On a PC that is `roms/sam-coupe`, in the directory that the program is in, or `build/roms/sam-coupe` if you built it yourself.
 
 Only one has to be there. The others are older or newer, and the menu can change to them.
 
