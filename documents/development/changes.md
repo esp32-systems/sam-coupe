@@ -1,7 +1,8 @@
 # Changes, newest first
 
-## Not released yet
+## 28th December 2026 : version 1.3
 
+- **Shift-Pause goes to the launcher's menu**, on a board that has the launcher.
 - **`control.py` is the same in every one of these emulators.** What is only for this one is in `machine.py`, beside it. All the commands are in `documents/control.md`. Some have changed : joysticks are numbered from 1, `run` takes its frames in decimal. It can `try` a file from the PC, and `shot` takes PNG or PPM.
 - **The debugger's keys are the same in every one of these emulators.** Up and Down move its memory, and Escape runs it. They are all in `documents/usage.md`.
 - **The debugger's cycles are those since the frame began**, in decimal.

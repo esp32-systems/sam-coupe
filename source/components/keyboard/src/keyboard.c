@@ -13,6 +13,15 @@
 #include "usb_keycodes.h"
 #ifndef RUNTIME
 #include "esp_system.h"
+#include "soc/soc.h"
+#include "soc/lp_system_reg.h"
+//
+//      The launcher (esp32-systems/loader) leaves HERE in a register that a restart doesn't change, when it starts a system.
+//      MENU there makes it show its menu.
+//
+#define LAUNCHER_REG    LP_SYSTEM_REG_LP_STORE0_REG
+#define LAUNCHER_HERE   (0x4C44484D)
+#define LAUNCHER_MENU   (0x4C444D55)
 #endif
 
 #define QUEUESIZE       (64)                                                        // Characters waiting to be read.
@@ -89,6 +98,9 @@ static void _KBDProcessReport(USBREPORT *r) {
     #ifndef RUNTIME
     if ((modifiers & REBOOT_MASK) == REBOOT_MASK) {                                 // CTRL Alt AltGr reboots.
         esp_restart();
+    }
+    if ((modifiers & MOD_SHIFT) != 0 && REG_READ(LAUNCHER_REG) == LAUNCHER_HERE) {  // Shift Pause is the launcher's menu.
+        for (int i = 2;i < r->length;i++) if (r->data[i] == KEY_PAUSE) { REG_WRITE(LAUNCHER_REG,LAUNCHER_MENU);esp_restart(); }
     }
     #endif
 
