@@ -97,6 +97,7 @@ static void _KBDProcessReport(USBREPORT *r) {
 
     #ifndef RUNTIME
     if ((modifiers & REBOOT_MASK) == REBOOT_MASK) {                                 // CTRL Alt AltGr reboots.
+        if ((modifiers & MOD_SHIFT) != 0) REG_WRITE(LAUNCHER_REG,LAUNCHER_MENU);    // With Shift, to the launcher's menu
         esp_restart();
     }
     if ((modifiers & MOD_SHIFT) != 0 && REG_READ(LAUNCHER_REG) == LAUNCHER_HERE) {  // Shift Pause is the launcher's menu.
