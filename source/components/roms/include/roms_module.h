@@ -15,7 +15,7 @@
 #include <stdint.h>
 
 //
-//      The ROMs aren't built in. Each is a file, as it was downloaded, in /<machine>/system on the SD card.
+//      The ROMs aren't built in. Each is a file, as it was downloaded, in /systems/roms/<machine> on the SD card.
 //      documents/roms.md says what they are, and where to get them.
 //
 typedef struct {

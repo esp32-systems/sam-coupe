@@ -58,7 +58,7 @@ static const char *_LoadOne(const char *machine,ROMFILE *rom) {
     const char *problem = "isn't there";
     uint8_t *data = _Allocate(rom->size);
     if (data == NULL) return "doesn't fit in memory";
-    snprintf(name,sizeof(name),"/%s/system/%s",machine,rom->name);
+    snprintf(name,sizeof(name),STG_ROMS "%s/%s",machine,rom->name);
     int32_t h = STGIsAvailable() ? FSOpenMode(name,FSMODE_READ) : -1;
     if (h >= 0) {
         const bool ok = FSSize(h) == (int32_t)rom->size && FSRead(h,data,rom->size) == (int32_t)rom->size;
@@ -117,7 +117,7 @@ bool ROMLoad(const char *machine,ROMFILE *roms,void (*idle)(void)) {
         }
         if (missing != lastMissing) {
             DSPFillRect(0,0,DSP_WIDTH,DSP_HEIGHT,COLOUR_PAPER);
-            snprintf(line,sizeof(line),"ROMs are needed, in /%s/system on the SD card :",machine);
+            snprintf(line,sizeof(line),"ROMs are needed, in " STG_ROMS "%s on the SD card :",machine);
             _Print(0,line,COLOUR_TITLE);LOG("%s",line);
             for (int i = 0;roms[i].name != NULL;i++) {
                 if (problems[i] == NULL) continue;

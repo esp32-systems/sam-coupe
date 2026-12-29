@@ -28,7 +28,7 @@ If you build it yourself, the file is `source/sam/build/board/p4/firmware.factor
 
 ### Adding the ROM
 
-Put the board's SD card in your PC. Create a folder on it called `sam-coupe`, and inside that a folder called `system`. Copy `rom30.z5` into the `system` folder, then put the card back in the board and restart it.
+Put the board's SD card in your PC. Create a folder on it called `systems`, inside that one called `roms`, and inside that one called `sam-coupe`. Copy `rom30.z5` into the `sam-coupe` folder, then put the card back in the board and restart it.
 
 If the ROM is missing, the screen says so, and the emulator starts when it is there.
 

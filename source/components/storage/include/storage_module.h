@@ -24,6 +24,12 @@ void STGInitialise(void);                                                       
 APIX bool STGIsAvailable(void);                                                     // True if the card (or key) is mounted.
 void STGLoading(void);                                                              // Something is loading : flash the board's LED
 
+//
+//      Where every system's ROMs, and the disks that it starts from, are on the SD card : a directory for each, by its
+//      name on GitHub. This is the only place that says so. (/systems/binaries has the launcher's programs.)
+//
+#define STG_ROMS            "/systems/roms/"
+
 #define FS_MAXFILENAMESIZE (128)                                                    // Max size of a filename
 
 typedef struct _fsobjectInfo {                                                      // Structure to return dictionary search object

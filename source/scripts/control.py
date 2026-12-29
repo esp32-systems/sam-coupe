@@ -45,7 +45,8 @@ class ControlError(Exception):
 # *******************************************************************************************
 
 ROMS = ""                                                                       # Its directory in build/roms
-ROM_DIRECTORY = ""                                                              # Where they go on the storage, if not /<ROMS>/system
+SYSTEM_ROMS = "/systems/roms"                                                   # Where every system's are on the storage (storage_module.h)
+ROM_DIRECTORY = ""                                                              # Where they go on the storage, if not SYSTEM_ROMS/<ROMS>
 
 FRAME_RATE = 60                                                                 # Frames a second, if the emulator doesn't say
 CPU = "The CPU"                                                                 # What its speed is called
@@ -645,8 +646,8 @@ def PutROMs(link,storage,words,args):
     source = words[0] if words else os.path.join(HERE,"../../build/roms",ROMS)
     if not os.path.isdir(source) or not os.listdir(source):
         raise ControlError("There are none in {0} : see documents/roms.md".format(source))
-    to = ROM_DIRECTORY or "/{0}/system".format(ROMS)
-    for name in ("/" + to.split("/")[1],to):
+    to = ROM_DIRECTORY or SYSTEM_ROMS + "/" + ROMS
+    for name in [ to[:i] for i in range(2,len(to) + 1) if to[i:i + 1] in ("/","") ]:
         if not storage.Exists(name): storage.MakeDirectory(name)
     for name in sorted(os.listdir(source)):
         Put(storage,os.path.join(source,name),to + "/" + name)
@@ -906,7 +907,7 @@ for name in OPTIONAL:
         COMMANDS[name] = OPTIONAL[name]
 
 def HelpGroups():                                                               # The commands, in groups, for this machine
-    settings = { "ROMS":ROMS,"ROM_DIRECTORY":ROM_DIRECTORY or "/{0}/system".format(ROMS),"DRIVES":" ".join(DRIVES),"REGISTERS":" ".join(REGISTERS),"JOYSTICK":" ".join(JOYSTICK),
+    settings = { "ROMS":ROMS,"ROM_DIRECTORY":ROM_DIRECTORY or SYSTEM_ROMS + "/" + ROMS,"DRIVES":" ".join(DRIVES),"REGISTERS":" ".join(REGISTERS),"JOYSTICK":" ".join(JOYSTICK),
                  "MEMORIES":" | ".join(k + (" <n>" if "{0" in v[0] else "") for k,v in MEMORIES.items()),
                  "KINDS":"".join(" ; {0} : {1}".format(k,v[2]) for k,v in MEMORIES.items()) }
     groups = []
