@@ -136,28 +136,3 @@ uint32_t COMGetFreeSystemMemory(void) {
 char *COMPlatformName(void) {
     return "Runtime";
 }
-
-static int argumentCount = 0;
-static char **arguments = NULL;
-
-/**
- * @brief      Keep the command line, for the application.
- */
-void SYSSetArguments(int argc,char *argv[]) {
-    argumentCount = argc - 1;arguments = argv + 1;
-}
-
-/**
- * @return     The number of command line arguments (after the program's name).
- */
-int COMArgumentCount(void) {
-    return argumentCount;
-}
-
-/**
- * @return     Argument n (0 is the first after the program's name), or NULL.
- */
-char *COMArgument(int n) {
-    return (n >= 0 && n < argumentCount) ? arguments[n] : NULL;
-}
-

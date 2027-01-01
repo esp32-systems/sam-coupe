@@ -90,6 +90,7 @@ int32_t FSMapErrorCode(void) {
  *             directory, unless -storage gives another.
  */
 const char *storageDirectory = ".";
+extern const char *startedDirectory;                                                // /started is this, for the file to start
 
 /**
  * @brief      Is a character allowed in an 8.3 name ?
@@ -193,6 +194,9 @@ static bool _ProcessName(char **pFileName,bool isNew) {
     char *name = FSCDMapCurrentName(*pFileName);                                    // Make it absolute.
     if (name == NULL) return false;                                                 // Too long.
     int length = snprintf(buffer,sizeof(buffer),"%s",storageDirectory);
+    if (startedDirectory != NULL && strncmp(name,"/started",8) == 0 && (name[8] == '/' || name[8] == '\0')) {
+        length = snprintf(buffer,sizeof(buffer),"%s",startedDirectory);name += 8;
+    }
     if (length >= (int)sizeof(buffer)) return false;
     while (*name != '\0') {
         size_t size = strcspn(name,"/");

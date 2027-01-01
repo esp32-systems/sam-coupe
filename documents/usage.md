@@ -13,6 +13,8 @@ It needs a C compiler, CMake and SDL3. `build/sam --help` lists the options.
 
 | | |
 | --- | --- |
+| `<file>` | Start this file, from anywhere on the PC. It can be before or after the options |
+| `-start <file>` | Start one that is on the storage |
 | `-load <file>` | A disk from the PC. It is started too |
 | `-1` `-2` `<path>` | A disk in drive 1 or 2, on the storage |
 | `-rom <version>` | `3.0` (as it is without this), `3.1`, `2.5`, `2.1` or `1.0` |

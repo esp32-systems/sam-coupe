@@ -87,7 +87,9 @@ bool SYSYield(void) {
  * @brief      --help : how to run it.
  */
 static void _Help(void) {
-    printf("Usage : %s [options]\n\n",APP_NAME);
+    printf("Usage : %s [file] [options]\n\n",APP_NAME);
+    printf("  file             start this : it can be anywhere on the PC\n");
+    printf("  -start <file>    start one that is on the storage\n\n");
     printf("Runtime options :\n");
     printf("  -storage <dir>   the directory used as the storage (the board's SD card) :\n");
     printf("                   the current directory if not given\n");
@@ -109,7 +111,7 @@ const char *SYSProgramDirectory(void) { const char *path = SDL_GetBasePath();ret
 
 int main(int argc,char *argv[]) {
     bool headless = false,debug = false,control = false;
-    SYSSetArguments(argc,argv);                                                     // (The application may have its own.)
+    if (!SYSSetArguments(argc,argv)) return 1;                                      // (The application may have its own.)
     for (int i = 1;i < argc;i++) {                                                  // Options
         if (strcmp(argv[i],"--help") == 0 || strcmp(argv[i],"-help") == 0 ||        // --help : how to run it
             strcmp(argv[i],"-h") == 0) { _Help();return 0; }

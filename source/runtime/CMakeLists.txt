@@ -80,6 +80,14 @@ find_package(SDL3 REQUIRED CONFIG COMPONENTS SDL3)
 #       The runtime, the application, and the parts of the library that are the same on both.
 #
 file(GLOB_RECURSE RUNTIME_SOURCES "source/*.c")
+#
+#       The command line is the shared one. An application has a start.h if it starts files in its own way.
+#
+set(ARGUMENTS_SOURCE ${ROOTDIR}/shared/systems/common/runtime/arguments.c)
+list(APPEND RUNTIME_SOURCES ${ARGUMENTS_SOURCE})
+if (EXISTS ${APPDIR}/start.h)
+    set_source_files_properties(${ARGUMENTS_SOURCE} PROPERTIES COMPILE_DEFINITIONS "START_FILE=\"${APPDIR}/start.h\"")
+endif()
 file(GLOB APP_TOP_SOURCES "${APPDIR}/*.[csS]")
 file(GLOB_RECURSE APP_SOURCES "${APPDIR}/app/*.[csS]")
 include_directories(${APPDIR}/include)
