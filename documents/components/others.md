@@ -6,4 +6,4 @@ From `coco-dragon`, with only names changed : `display`, `keyboard`, `hid`, `usb
 - `source/sam/main.c` has the options and the main loop, `input.c` the special keys, gamepads, typing and starting disks, `menu.c` the menu, and `settings.c` what is kept.
 - `control` answers `scripts/control.py`, by USB or by TCP.
 - `wd1793` is each disk controller. `is1770` and `is1772` make it the SAM's.
-- A new library part goes in both `source/components/CMakeLists.txt` and `source/runtime/CMakeLists.txt`.
+- A new library part goes in `source/components/parts.cmake`, for the board and the PC.
