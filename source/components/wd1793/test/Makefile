@@ -14,7 +14,7 @@ test: build/wd1793test
 
 build/wd1793test: wd1793test.c $(wildcard ../src/*.[ch] ../include/*.h)
 	mkdir -p build
-	$(CC) -O2 -Wall -Werror -DRUNTIME -I../include -I../src -I../../common/include -o $@ wd1793test.c ../src/wd1793.c
+	$(CC) -O2 -Wall -Werror -DRUNTIME -I../include -I../src -I../../../shared/systems/common/include -o $@ wd1793test.c ../src/wd1793.c
 
 clean:
 	rm -rf build
