@@ -84,7 +84,7 @@ To make an empty disk, choose "(make an empty one here)" for a drive in the menu
 
 ## The menu
 
-It chooses the memory, ROM, disks, speeds, mouse and volume. The memory and ROM change at the next restart. What you choose is kept in `samcoupe.cfg`, which on the board is in `/sam-coupe` on the SD card.
+It chooses the memory, ROM, disks, speeds, mouse and volume. The memory and ROM change at the next restart. What you choose is kept in `samcoupe.cfg`, which on the board is in `/software/sam-coupe` on the SD card.
 
 - **RESET and BREAK** are the buttons at the back of a real one. RESET keeps what is in memory, and BREAK stops a program.
 - **Z80** : "Turbo" gives the processor all the time there is. The picture and the clock stay as they were, but most games are then too fast.
