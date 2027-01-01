@@ -11,4 +11,4 @@ Options :
   -samples <f>     save the sound : 16 bit samples, two channels, 48000Hz
   -type <text>     type this once it is ready : \n is RETURN
 
-Print Screen is the menu, and Scroll Lock the debugger. Ctrl-Escape restarts it. Ctrl-F12 is turbo.
+Ctrl-F11 is the menu, and Scroll Lock the debugger. Ctrl-Escape restarts it. Ctrl-F12 is turbo.
