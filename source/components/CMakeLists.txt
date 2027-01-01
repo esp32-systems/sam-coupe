@@ -15,14 +15,35 @@
 #
 # *******************************************************************************************
 
+#
+#       The parts that all the emulators share are a submodule, source/shared. It is fetched if the
+#       clone was made without it. Its systems directory has the display, USB and so on, and parts the
+#       chips. One that is in components here as well is used from here.
+#
+set(SHARED_DIR ${CMAKE_CURRENT_LIST_DIR}/../shared/systems)
+set(PARTS_DIR ${SHARED_DIR}/../parts)
+if (NOT EXISTS ${SHARED_DIR}/common)
+    execute_process(COMMAND git submodule update --init source/shared WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/../..)
+    if (NOT EXISTS ${SHARED_DIR}/common)
+        message(FATAL_ERROR "source/shared is empty : git submodule update --init")
+    endif()
+endif()
+
 set(LIBRARY_PARTS common display usb keyboard hid sound storage roms network z80 wd1793 sam control)
 
 set(LIBRARY_SOURCES "")
 set(LIBRARY_INCLUDES include)
 foreach(part ${LIBRARY_PARTS})
-    file(GLOB_RECURSE part_sources ${CMAKE_CURRENT_LIST_DIR}/${part}/src/*.c ${CMAKE_CURRENT_LIST_DIR}/${part}/src/*.[sS])
+    set(part_dir ${CMAKE_CURRENT_LIST_DIR}/${part})
+    if (NOT EXISTS ${part_dir})
+        set(part_dir ${SHARED_DIR}/${part})
+    endif()
+    if (NOT EXISTS ${part_dir})
+        set(part_dir ${PARTS_DIR}/${part})
+    endif()
+    file(GLOB_RECURSE part_sources ${part_dir}/src/*.c ${part_dir}/src/*.[sS])
     list(APPEND LIBRARY_SOURCES ${part_sources})
-    list(APPEND LIBRARY_INCLUDES ${part}/include)
+    list(APPEND LIBRARY_INCLUDES ${part_dir}/include)
 endforeach()
 
 #
@@ -80,3 +101,7 @@ add_dependencies(${COMPONENT_LIB} build_commit)
 target_include_directories(${COMPONENT_LIB} PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wno-unused-variable -Wno-unused-function -Wno-char-subscripts)
+#
+#       Display lines in each waiting row : fewer than the usual 8 take less internal RAM.
+#
+target_compile_definitions(${COMPONENT_LIB} PRIVATE ROW_LINES=3)

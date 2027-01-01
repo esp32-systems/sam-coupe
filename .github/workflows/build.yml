@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with: { submodules: true }
       - name: Tools
         run: |
           sudo apt-get update -q
@@ -74,6 +75,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with: { submodules: true }
       - name: Tools
         run: sudo apt-get update -q && sudo apt-get install -qy gcc-mingw-w64-x86-64
       - name: Build
@@ -102,6 +104,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with: { submodules: true }
       - uses: actions/setup-python@v7
         with: { python-version: "3.13" }
       - uses: actions/cache@v6
