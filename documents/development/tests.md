@@ -2,7 +2,7 @@
 
 | | Against | |
 | --- | --- | --- |
-| `make -C source/components/wd1793/test test` | Worked out | The disk controller. It needs no ROM, and GitHub runs it |
+| `make -C source/shared/parts/wd1793/test test` | Worked out | The disk controller. It needs no ROM, and GitHub runs it |
 
 The Z80 is tested in `flare-one` and `amstrad-cpc`, not here.
 

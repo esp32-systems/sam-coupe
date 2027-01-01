@@ -59,7 +59,7 @@ jobs:
       - name: Build
         run: CMAKE_PREFIX_PATH="$HOME/sdl" make -C source/sam emulator
       - name: Test the parts that need no ROMs
-        run: make -C source/components/wd1793/test test
+        run: make -C source/shared/parts/wd1793/test test
       - name: Put it together
         run: |
           mkdir -p out && cp build/sam LICENSE NOTICE documents/*.md out/
