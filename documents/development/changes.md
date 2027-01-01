@@ -1,5 +1,11 @@
 # Changes, newest first
 
+## 1st January 2027 : version 1.5
+
+- **On the SD card, everything but the ROMs is in `/software/sam-coupe`**, which was `/sam-coupe`. Move yours, or it won't find them. That is the games, the disks, and the settings. The ROMs stay in `/systems/roms/sam-coupe`.
+- **On the PC, a file is started by its name by itself**, as the last thing on the line. `-start` is for one on the storage. `usage.md` has them.
+- The parts that the emulators have in common are in one place, https://github.com/esp32-systems/components, as `source/shared`. Nothing is different to use. A `git clone` needs `--recurse-submodules`, or the first `make` fetches it.
+
 ## 29th December 2026 : version 1.4
 
 - **On the SD card, the ROMs go in `/systems/roms/sam-coupe`**, which were in `/roms`. **Everything else is in `/sam-coupe`**, which was `/samcoupe`. Move yours, or it won't find them.
